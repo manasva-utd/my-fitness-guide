@@ -1,0 +1,1858 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EDF0EB">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fitness">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>My Fitness Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  // Set the look before the page draws, so there's no flash of the wrong colours.
+  try{
+    var t = localStorage.getItem("mfg:theme");
+    if(t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  }catch(e){}
+</script>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<style>
+:root{
+  --bg:#EDF0EB; --surface:#FFFFFF; --sunk:#F5F7F4; --ink:#1D2724; --muted:#5D6A65; --line:#D4DAD3;
+  --kcal:#A8700A; --kcal-soft:#F1E1BD;
+  --protein:#377048; --protein-soft:#D3E6D5;
+  --water:#256699; --water-soft:#D1E1EE;
+  --bad:#AE3D2B; --good:#377048; --focus:#256699;
+  --display:"Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  --body:"Source Sans 3","Segoe UI",system-ui,-apple-system,sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131917; --surface:#1B2320; --sunk:#161D1A; --ink:#E5EBE7; --muted:#9BA8A2; --line:#2D3733;
+    --kcal:#E3AA3E; --kcal-soft:#3A2F18; --protein:#6DB27E; --protein-soft:#1E3325;
+    --water:#62A5D8; --water-soft:#172A3A; --bad:#E27C68; --good:#6DB27E; --focus:#62A5D8;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131917; --surface:#1B2320; --sunk:#161D1A; --ink:#E5EBE7; --muted:#9BA8A2; --line:#2D3733;
+  --kcal:#E3AA3E; --kcal-soft:#3A2F18; --protein:#6DB27E; --protein-soft:#1E3325;
+  --water:#62A5D8; --water-soft:#172A3A; --bad:#E27C68; --good:#6DB27E; --focus:#62A5D8;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+img,svg{max-width:100%}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px 64px}
+
+/* Header */
+.top{position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top);background:var(--bg);border-bottom:1px solid var(--line)}
+.top-inner{max-width:880px;margin:0 auto;padding:12px 16px 0}
+.brand-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:.01em;margin:0}
+.sync{font-size:13px;color:var(--muted)}
+.sync.err{color:var(--bad)}
+.datebar{display:flex;align-items:center;gap:6px}
+.datebar .d{font-family:var(--display);font-size:20px;font-weight:600;min-width:120px;text-align:center}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;width:34px;height:34px;cursor:pointer;display:grid;place-items:center;font-size:18px;line-height:1}
+.link-btn{border:0;background:none;color:var(--water);cursor:pointer;font-weight:600;padding:4px 6px;border-radius:6px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;padding:10px 12px;cursor:pointer;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* Blocks */
+h2{font-family:var(--display);font-weight:600;font-size:24px;margin:0 0 4px;letter-spacing:.005em}
+h3{font-size:17px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.grow{flex:1 1 auto}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+
+/* Hero scoreboard */
+.hero{padding:22px 0 6px}
+.theme-btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;height:34px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+.theme-btn svg{width:16px;height:16px}
+.greeting{font-family:var(--display);font-size:26px;font-weight:600;margin:0 0 2px;color:var(--muted)}
+.hero-line{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.friend{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.friend:first-of-type{border-top:0}
+.friend .who{min-width:0}
+.friend .kcal{font-family:var(--display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hero-big{font-family:var(--display);font-weight:700;font-size:clamp(64px,17vw,112px);line-height:.9;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.hero-big.under{color:var(--good)} .hero-big.over{color:var(--bad)} .hero-big.none{color:var(--muted)}
+.hero-text{font-size:19px;max-width:30ch}
+.hero-note{color:var(--muted);margin:8px 0 0;font-size:15px}
+.metrics{display:grid;gap:14px;margin-top:22px}
+.metric-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.metric-name{font-weight:600}
+.metric-val{font-family:var(--display);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.metric-val small{font-size:16px;color:var(--muted);font-weight:500}
+.track{height:12px;border-radius:6px;overflow:hidden;margin-top:4px}
+.fill{height:100%;border-radius:6px;transition:width .35s ease}
+.t-kcal{background:var(--kcal-soft)} .f-kcal{background:var(--kcal)}
+.t-protein{background:var(--protein-soft)} .f-protein{background:var(--protein)}
+.t-water{background:var(--water-soft)} .f-water{background:var(--water)}
+.metric-foot{font-size:13px;color:var(--muted);margin-top:3px}
+
+/* Buttons & fields */
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.water{background:var(--water-soft);border-color:transparent;color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chip{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:999px;cursor:pointer;font-weight:600;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+input[type=text],input[type=number],input[type=search],input[type=email],input[type=password],select,textarea{background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;width:100%;color:var(--ink)}
+textarea{resize:vertical;min-height:70px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.water-glasses{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+.glass{width:16px;height:22px;border:2px solid var(--water);border-top-width:0;border-radius:0 0 5px 5px;position:relative;overflow:hidden}
+.glass.full::after{content:"";position:absolute;inset:4px 0 0;background:var(--water)}
+
+/* Food */
+.results{display:grid;gap:6px;margin-top:8px}
+.result{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--sunk);border-radius:10px;padding:8px 12px;cursor:pointer}
+.result:hover{border-color:var(--muted)}
+.result .macro{font-size:13px;color:var(--muted);white-space:nowrap}
+.meal-group{margin-top:14px}
+.meal-group-head{display:flex;justify-content:space-between;font-weight:700;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:4px}
+.meal-group-head span{font-weight:500;color:var(--muted);font-size:14px}
+.food{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:6px 0}
+.food .name{min-width:0}
+.food .macro{font-size:13px;color:var(--muted)}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+.qty span{min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+.x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:20px;width:30px;height:30px;border-radius:8px}
+.x:hover{color:var(--bad)}
+.divider{border:0;border-top:1px solid var(--line);margin:16px 0}
+
+/* Workout */
+.block{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.block:last-child{border-bottom:0}
+.block input{width:20px;height:20px;margin-top:2px;accent-color:var(--good)}
+.block .min{font-family:var(--display);font-size:18px;color:var(--muted);white-space:nowrap}
+.block.done .bname{text-decoration:line-through;color:var(--muted)}
+.bdetail{font-size:14px;color:var(--muted)}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}
+.done-banner{background:var(--protein-soft);border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:600}
+
+/* Plans */
+details.plan{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-top:10px}
+details.plan>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+details.plan>summary::-webkit-details-marker{display:none}
+details.plan>summary::after{content:"+";font-family:var(--display);font-size:24px;color:var(--muted);line-height:1}
+details.plan[open]>summary::after{content:"\2013"}
+.plan-body{padding:0 14px 14px}
+.dayname{font-family:var(--display);font-size:22px;font-weight:600;width:48px;flex:none}
+.plan-title{flex:1;min-width:0}
+.plan-title strong{display:block}
+.meal-card{padding:10px 0;border-top:1px solid var(--line)}
+.meal-card:first-child{border-top:0}
+.ai{background:var(--sunk);border:1px dashed var(--line);border-radius:14px;padding:16px;margin-top:16px}
+
+/* Progress */
+.chart{margin-top:8px;overflow-x:auto}
+.chart svg{display:block;width:100%;min-width:480px;height:auto}
+.chart text{font-family:var(--body);font-size:11px;fill:var(--muted)}
+.table-wrap{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+td.pos{color:var(--good);font-weight:600} td.neg{color:var(--bad);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:6px}
+.stat .v{font-family:var(--display);font-size:32px;font-weight:600;line-height:1}
+.stat .l{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);padding:12px 0}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.food-form{margin-top:12px}
+.amt-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.btn.big{padding:13px 16px;font-size:17px;margin-top:12px;width:100%}
+.preview{margin-top:14px;border:2px solid var(--kcal);border-radius:12px;padding:14px;background:var(--sunk)}
+.preview-title{font-weight:700;font-size:18px}
+.recent{margin-top:16px}
+.recent .row{margin-top:6px}
+.bmi-head{display:flex;align-items:baseline;gap:10px;margin-top:18px;flex-wrap:wrap}
+.bmi-num{font-family:var(--display);font-size:42px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.bmi-scale{position:relative;display:flex;height:14px;margin-top:12px}
+.bmi-scale .seg:first-of-type{border-radius:7px 0 0 7px}
+.bmi-scale .seg:nth-of-type(4){border-radius:0 7px 7px 0}
+.s-under{background:var(--water)} .s-healthy{background:var(--good)} .s-over{background:var(--kcal)} .s-obese{background:var(--bad)}
+.bmi-marker{position:absolute;top:-6px;width:5px;height:26px;background:var(--ink);border-radius:3px;transform:translateX(-50%);box-shadow:0 0 0 2px var(--surface)}
+.bmi-ticks{position:relative;height:20px;font-size:12px;color:var(--muted)}
+.bmi-ticks span{position:absolute;transform:translateX(-50%);top:3px}
+.bmi-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.bmi-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ideal{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+body{padding-bottom:env(safe-area-inset-bottom)}
+[hidden]{display:none !important}
+.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-card{width:100%;max-width:380px}
+.login-card .brand{font-size:44px;line-height:1;margin-bottom:8px}
+.name-row{display:flex;gap:8px;align-items:stretch}
+.name-row input{flex:1}
+.icon-lg{width:48px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.icon-lg svg{width:22px;height:22px}
+.icon-lg.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.pitem{padding:10px 0;border-top:1px solid var(--line)}
+.pitem:first-of-type{border-top:0;padding-top:4px}
+@media (prefers-reduced-motion: reduce){.fill{transition:none}}
+@media (max-width:520px){
+  .hero-text{font-size:17px}
+  .datebar .d{min-width:104px;font-size:18px}
+}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="login-card">
+    <p class="brand">My Fitness Guide</p>
+    <p class="sub">Log in with the email and password you were given.</p>
+    <form id="loginForm">
+      <label class="f">Email<input type="email" id="lEmail" autocomplete="email" autocapitalize="none" required></label>
+      <label class="f" style="margin-top:12px">Password<input type="password" id="lPass" autocomplete="current-password" required></label>
+      <button class="btn primary big" type="submit" id="lBtn">Log in</button>
+      <p class="small" id="lMsg" role="alert" style="color:var(--bad)"></p>
+    </form>
+  </div>
+</div>
+<div id="shell" hidden>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand-row">
+      <p class="brand">My Fitness Guide</p>
+      <div class="datebar">
+        <button class="icon-btn" data-action="prevDay" aria-label="Previous day">&#8249;</button>
+        <span class="d" id="dateLabel"></span>
+        <button class="icon-btn" data-action="nextDay" aria-label="Next day">&#8250;</button>
+        <button class="link-btn" data-action="goToday" id="todayBtn">Today</button>
+      </div>
+      <button class="theme-btn" data-action="theme" id="themeBtn" aria-label="Change between light and dark"></button>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+  </div>
+</header>
+<main class="wrap" id="app"></main>
+<div class="wrap"><p class="sync" id="sync"></p></div>
+</div>
+
+<script>
+/* ---------- Data libraries ---------- */
+const UNITS = ["g","ml","piece","katori","cup","plate","tbsp","tsp","scoop"];
+const WORKOUT_TYPES = ["HIIT","Gym","Running"];
+
+const MEALS = ["Breakfast","Fruits & vegetables","Lunch","Snack","Dinner"];
+// The slot used to be called "Mid-morning". Old entries and the ready-made meal plans still
+// say that, so they are shown under the new name instead of making a separate group.
+const MEAL_RENAMED = {"Mid-morning": "Fruits & vegetables"};
+const mealName = m => MEAL_RENAMED[m] || m;
+
+const MEAL_DAYS = [
+  {key:"md-paneer",title:"Paneer and rajma day",meals:[
+    {name:"Breakfast",items:[{name:"Moong dal chilla (2)",kcal:300,protein:20},{name:"Hung curd / Greek yogurt (150 g)",kcal:130,protein:15}]},
+    {name:"Mid-morning",items:[{name:"Whey protein in water (1 scoop)",kcal:120,protein:24},{name:"Apple (1)",kcal:95,protein:0}]},
+    {name:"Lunch",items:[{name:"Roti (2)",kcal:200,protein:6},{name:"Rajma (1 katori)",kcal:190,protein:13},{name:"Mixed veg sabzi (1 katori)",kcal:120,protein:3},{name:"Salad (1 bowl)",kcal:50,protein:2}]},
+    {name:"Snack",items:[{name:"Roasted chana (30 g)",kcal:110,protein:6}]},
+    {name:"Dinner",items:[{name:"Paneer bhurji (100 g paneer)",kcal:300,protein:19},{name:"Roti (1)",kcal:100,protein:3},{name:"Curd / dahi (200 g)",kcal:120,protein:7}]}
+  ]},
+  {key:"md-soya",title:"Soya and tofu day",meals:[
+    {name:"Breakfast",items:[{name:"Oats in milk (40 g oats, 250 ml milk)",kcal:300,protein:13},{name:"Whey protein stirred in (1 scoop)",kcal:120,protein:24}]},
+    {name:"Mid-morning",items:[{name:"Hung curd / Greek yogurt (150 g)",kcal:130,protein:15}]},
+    {name:"Lunch",items:[{name:"Rice (1 cup cooked)",kcal:195,protein:4},{name:"Soya chunk curry (30 g dry)",kcal:180,protein:16},{name:"Moong dal (1 katori)",kcal:160,protein:9},{name:"Salad (1 bowl)",kcal:50,protein:2}]},
+    {name:"Snack",items:[{name:"Sattu drink (30 g)",kcal:120,protein:6}]},
+    {name:"Dinner",items:[{name:"Tofu stir-fry (100 g)",kcal:145,protein:15},{name:"Palak paneer (1 katori)",kcal:250,protein:12},{name:"Roti (2)",kcal:200,protein:6}]}
+  ]},
+  {key:"md-south",title:"South Indian day",meals:[
+    {name:"Breakfast",items:[{name:"Idli (2)",kcal:120,protein:4},{name:"Sambar (1 katori)",kcal:110,protein:5},{name:"Whey protein (1 scoop)",kcal:120,protein:24}]},
+    {name:"Mid-morning",items:[{name:"Hung curd / Greek yogurt (150 g)",kcal:130,protein:15}]},
+    {name:"Lunch",items:[{name:"Chana masala (1 katori)",kcal:245,protein:13},{name:"Roti (2)",kcal:200,protein:6},{name:"Curd / dahi (200 g)",kcal:120,protein:7},{name:"Salad (1 bowl)",kcal:50,protein:2}]},
+    {name:"Snack",items:[{name:"Roasted chana (30 g)",kcal:110,protein:6},{name:"Apple (1)",kcal:95,protein:0}]},
+    {name:"Dinner",items:[{name:"Paneer tikka (100 g paneer)",kcal:265,protein:18},{name:"Moong dal (1 katori)",kcal:160,protein:9},{name:"Mixed veg sabzi (1 katori)",kcal:120,protein:3}]}
+  ]},
+  {key:"md-nowhey",title:"No protein powder day",meals:[
+    {name:"Breakfast",items:[{name:"Besan chilla (1)",kcal:180,protein:9},{name:"Hung curd / Greek yogurt (150 g)",kcal:130,protein:15}]},
+    {name:"Mid-morning",items:[{name:"Roasted chana (30 g)",kcal:110,protein:6},{name:"Toned milk (250 ml)",kcal:150,protein:8}]},
+    {name:"Lunch",items:[{name:"Soya chunk curry (30 g dry)",kcal:180,protein:16},{name:"Roti (2)",kcal:200,protein:6},{name:"Moong dal (1 katori)",kcal:160,protein:9},{name:"Salad (1 bowl)",kcal:50,protein:2}]},
+    {name:"Snack",items:[{name:"Sprouts chaat (1 cup)",kcal:110,protein:7}]},
+    {name:"Dinner",items:[{name:"Paneer tikka (100 g paneer)",kcal:265,protein:18},{name:"Hung curd raita (150 g)",kcal:130,protein:15},{name:"Mixed veg sabzi (1 katori)",kcal:120,protein:3}]}
+  ]}
+];
+
+const WORKOUTS = [
+  {key:"push",title:"Strength: push",focus:"Chest, shoulders, triceps",type:"Strength",estBurn:300,blocks:[
+    {name:"Warm-up",detail:"5 min easy row or bike, then arm circles, band pull-aparts, 10 easy push-ups",min:7},
+    {name:"Barbell bench press",detail:"4 sets of 6–8 reps, rest 90 s",min:10},
+    {name:"Incline dumbbell press",detail:"3 sets of 8–10, rest 75 s",min:7},
+    {name:"Seated dumbbell shoulder press",detail:"3 sets of 8–10, rest 75 s",min:7},
+    {name:"Lateral raises",detail:"3 sets of 12–15, rest 45 s",min:5},
+    {name:"Triceps rope pushdown",detail:"3 sets of 12, rest 45 s",min:5},
+    {name:"Incline walk finisher",detail:"Treadmill at 8–10% incline, brisk pace",min:6},
+    {name:"Cool-down stretch",detail:"Chest, shoulders, triceps",min:3}]},
+  {key:"hiit",title:"HIIT and core",focus:"Heart rate up, full body",type:"HIIT",estBurn:400,blocks:[
+    {name:"Warm-up",detail:"Jumping jacks, leg swings, bodyweight squats, hip openers",min:6},
+    {name:"HIIT round A",detail:"40 s work, 20 s rest: jump squats, burpees, mountain climbers, kettlebell swings, high knees. Do it twice, 1 min rest between",min:11},
+    {name:"HIIT round B",detail:"40 s work, 20 s rest: skater jumps, push-ups, fast bike or battle ropes, reverse lunges, plank jacks. Twice, 1 min rest",min:11},
+    {name:"Bike or rower sprints",detail:"6 rounds of 20 s hard, 40 s easy",min:6},
+    {name:"Core circuit",detail:"3 rounds: plank 45 s, dead bug 12 reps, Russian twist 20 reps",min:9},
+    {name:"Cool-down",detail:"Slow walk and stretching",min:5}]},
+  {key:"pull",title:"Strength: pull",focus:"Back, biceps",type:"Strength",estBurn:300,blocks:[
+    {name:"Warm-up",detail:"Light rowing, band pull-aparts, cat-cow, empty-bar deadlifts",min:6},
+    {name:"Deadlift",detail:"4 sets of 5, rest 2 min",min:12},
+    {name:"Lat pulldown",detail:"4 sets of 8–10, rest 75 s",min:7},
+    {name:"Seated cable row",detail:"3 sets of 10, rest 60 s",min:6},
+    {name:"Face pulls",detail:"3 sets of 15, rest 45 s",min:5},
+    {name:"Dumbbell curls",detail:"3 sets of 10–12, rest 45 s",min:5},
+    {name:"Hammer curls",detail:"2 sets of 12",min:3},
+    {name:"Cool-down stretch",detail:"Lats, hamstrings, lower back",min:4}]},
+  {key:"zone2",title:"Steady cardio and mobility",focus:"Easy pace, builds stamina",type:"Cardio",estBurn:350,blocks:[
+    {name:"Warm-up",detail:"Easy walk",min:5},
+    {name:"Steady cardio",detail:"Incline walk, cycle or cross-trainer at a pace where you can talk but not sing",min:30},
+    {name:"Mobility",detail:"Hip flexor stretch, 90/90 hips, upper-back rotations, deep squat hold",min:10},
+    {name:"Cool-down",detail:"Slow walk and deep breathing",min:5}]},
+  {key:"legs",title:"Strength: legs",focus:"Quads, glutes, hamstrings, calves",type:"Strength",estBurn:330,blocks:[
+    {name:"Warm-up",detail:"4 min bike, bodyweight squats, glute bridges, leg swings",min:7},
+    {name:"Back squat",detail:"4 sets of 6–8, rest 2 min",min:12},
+    {name:"Romanian deadlift",detail:"3 sets of 8, rest 90 s",min:7},
+    {name:"Leg press",detail:"3 sets of 10, rest 75 s",min:6},
+    {name:"Bulgarian split squat",detail:"3 sets of 8 each leg",min:7},
+    {name:"Lying leg curl",detail:"3 sets of 12",min:4},
+    {name:"Standing calf raises",detail:"3 sets of 15",min:3},
+    {name:"Cool-down stretch",detail:"Quads, hips, hamstrings",min:4}]},
+  {key:"mixed",title:"Full-body circuit and intervals",focus:"Strength and HIIT mix",type:"Mixed",estBurn:380,blocks:[
+    {name:"Warm-up",detail:"Rower, world's greatest stretch, light goblet squats",min:6},
+    {name:"Full-body circuit",detail:"4 rounds, 1 min rest: goblet squat ×12, push-ups ×10, dumbbell row ×10 each arm, walking lunges ×10 each leg, farmer's carry 40 m",min:24},
+    {name:"Rowing intervals",detail:"8 rounds of 30 s hard, 60 s easy",min:12},
+    {name:"Cool-down",detail:"Stretch whole body",min:5}]},
+  {key:"rest",title:"Rest and recovery",focus:"Let your body rebuild",type:"Recovery",estBurn:150,blocks:[
+    {name:"Easy walk",detail:"Outdoors or treadmill, relaxed pace",min:35},
+    {name:"Light stretching or yoga",detail:"Whatever feels tight",min:15}]}
+];
+const WEEK = ["push","hiit","pull","zone2","legs","mixed","rest"]; // Mon..Sun
+const WEEKDAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+const DEFAULT_SETTINGS = {targetKcal:1800,proteinG:120,waterMl:3000,heightCm:null,weightKg:null,sex:null,age:null,customMeals:[],customWorkouts:[],recentFoods:[],startDate:null,name:"",voiceLang:"en-IN",timezone:null,dob:null,username:"",shareTotals:true,friends:[],activity:"moderate"};
+
+/* ---------- Helpers ---------- */
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Math.round(Number(n)||0).toLocaleString("en-IN");
+const rid = () => Math.random().toString(36).slice(2,10);
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function parseISO(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d);}
+function addDays(s,n){const d=parseISO(s);d.setDate(d.getDate()+n);return iso(d);}
+const todayISO = () => iso(new Date());
+const dLabel = s => new Intl.DateTimeFormat("en-GB",{weekday:"short",day:"numeric",month:"short"}).format(parseISO(s));
+const shortLabel = s => new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short"}).format(parseISO(s));
+const weekIndex = s => (parseISO(s).getDay()+6)%7;
+/* ---------- Date of birth, age and username ---------- */
+// Accepts 14/03/1999, 14-3-1999 or 14.03.1999 and stores it as a plain date.
+function parseDob(text){
+  const raw = String(text || "").trim();
+  // 14031999 typed straight on a number pad, or 14/03/1999 with any separator
+  const m = raw.match(/^(\d{2})(\d{2})(\d{4})$/) || raw.match(/^(\d{1,2})\s*[\/\-.: ]\s*(\d{1,2})\s*[\/\-.: ]\s*(\d{4})$/);
+  if(!m) return null;
+  const day = +m[1], month = +m[2], year = +m[3];
+  if(month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const d = new Date(year, month - 1, day);
+  if(d.getDate() !== day || d.getMonth() !== month - 1 || d.getFullYear() !== year) return null;  // e.g. 31/02
+  const now = new Date();
+  if(d > now || year < 1900) return null;
+  return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+}
+const fmtDob = iso => { if(!iso) return ""; const [y,m,d] = iso.split("-"); return `${d}/${m}/${y}`; };
+function ageFrom(iso){
+  if(!iso) return null;
+  const b = parseISO(iso), now = new Date();
+  let age = now.getFullYear() - b.getFullYear();
+  const before = now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate());
+  if(before) age--;
+  return age >= 0 && age < 120 ? age : null;
+}
+const ageNow = () => ageFrom(state.settings.dob) ?? state.settings.age ?? null;
+// First four letters of the name plus the birth year: "manasva" + 1999 -> "mana1999"
+function makeUsername(name, dob){
+  const letters = String(name || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 4);
+  const year = dob ? dob.slice(0, 4) : "";
+  return letters && year ? letters + year : "";
+}
+const firstName = () => String(state.settings.name || "").trim().split(/\s+/)[0] || "";
+
+/* ---------- Light or dark ---------- */
+// Three settings, in a loop: follow the phone, always light, always dark.
+const THEMES = ["auto", "light", "dark"];
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const ICON_AUTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></svg>';
+function readTheme(){ try{ return localStorage.getItem("mfg:theme") || "auto"; }catch(e){ return "auto"; } }
+function applyTheme(mode){
+  try{ mode === "auto" ? localStorage.removeItem("mfg:theme") : localStorage.setItem("mfg:theme", mode); }catch(e){}
+  mode === "auto" ? document.documentElement.removeAttribute("data-theme")
+                  : document.documentElement.setAttribute("data-theme", mode);
+  const btn = $("#themeBtn");
+  if(btn){
+    const label = {auto:"Auto", light:"Light", dark:"Dark"}[mode];
+    const icon = {auto:ICON_AUTO, light:ICON_SUN, dark:ICON_MOON}[mode];
+    btn.innerHTML = icon + "<span>" + label + "</span>";
+    btn.title = mode === "auto" ? "Following your phone's setting. Tap for light." : `Always ${label.toLowerCase()}. Tap to change.`;
+  }
+}
+
+function guessMeal(){const h=new Date().getHours(); if(h<10)return "Breakfast"; if(h<12)return "Fruits & vegetables"; if(h<15)return "Lunch"; if(h<19)return "Snack"; return "Dinner";}
+
+/* ---------- State ---------- */
+const state = {
+  settings:{...DEFAULT_SETTINGS}, days:{}, date:todayISO(), tab:"today",
+  meal:guessMeal(), remind:"off", remindBusy:false, remindMsg:"", remindErr:false, food:{name:"",amount:"",unit:"g"}, lookup:null, wType:"Gym", wKcal:"", range:14, open:new Set(), sample:null, aiBusy:false, aiMsg:"", aiErr:false
+};
+const allWorkouts = () => [...WORKOUTS, ...(state.settings.customWorkouts||[])];
+const allMealDays = () => [...MEAL_DAYS, ...(state.settings.customMeals||[])];
+const findWorkout = k => allWorkouts().find(w => w.key === k);
+
+function emptyDay(date){
+  const s = state.settings;
+  return {date, foods:[], waterMl:0, weightKg:null, targetKcal:s.targetKcal, proteinG:s.proteinG, waterTarget:s.waterMl, workouts:[]};
+}
+// Days saved before the simple workout log used a checklist; turn those into the new list.
+function dayWorkouts(d){
+  if(Array.isArray(d.workouts)) return d.workouts;
+  const w = d.workout;
+  if(w && w.completed){
+    const wk = findWorkout(w.key);
+    const type = (wk?.type === "HIIT" || wk?.type === "Mixed") ? "HIIT" : wk?.type === "Cardio" ? "Running" : "Gym";
+    return [{id:"old", type, kcal: w.burned ?? wk?.estBurn ?? 0}];
+  }
+  return [];
+}
+function getDay(date){ return state.days[date] ? state.days[date] : emptyDay(date); }
+function editDay(fn){
+  const d = structuredClone(getDay(state.date));
+  d.foods ||= []; d.workouts = dayWorkouts(d); delete d.workout;
+  fn(d);
+  state.days[state.date] = d;
+  queueSave(state.date);
+  render();
+}
+function totals(d){
+  let kcal=0, protein=0;
+  for(const f of d.foods||[]){ kcal += (Number(f.kcal)||0)*(f.qty||1); protein += (Number(f.protein)||0)*(f.qty||1); }
+  const burned = dayWorkouts(d).reduce((a,w) => a + (Number(w.kcal)||0), 0);
+  return {kcal, protein, water:d.waterMl||0, burned,
+    target: d.targetKcal ?? state.settings.targetKcal,
+    proteinT: d.proteinG ?? state.settings.proteinG,
+    waterT: d.waterTarget ?? state.settings.waterMl};
+}
+
+/* ---------- Storage: your account (Supabase), with a copy kept on the phone ---------- */
+const CFG = window.APP_CONFIG || {};
+const configured = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-PROJECT") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
+const sb = configured ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:true, autoRefreshToken:true}}) : null;
+const Store = {
+  uid:null,
+  key(){ return "mfg:" + this.uid; },
+  load(){ try{ return JSON.parse(localStorage.getItem(this.key())) || {}; }catch(e){ return {}; } },
+  save(){ try{ localStorage.setItem(this.key(), JSON.stringify({settings:state.settings, days:state.days, dirty:[...dirty.keys()]})); }catch(e){} }
+};
+const dirty = new Map(); // "settings" or "day:YYYY-MM-DD" -> change number
+let changeNo = 0, flushing = false, flushTimer = null;
+function markDirty(k){ dirty.set(k, ++changeNo); Store.save(); setSync(); clearTimeout(flushTimer); flushTimer = setTimeout(flush, 700); }
+async function flush(){
+  if(flushing || !Store.uid || !dirty.size) return;
+  if(!navigator.onLine){ setSync("offline"); return; }
+  flushing = true;
+  let failed = false;
+  for(const [k, v] of [...dirty]){
+    let res;
+    try{
+      if(k === "settings"){
+        res = await sb.from("profiles").upsert({user_id:Store.uid, settings:state.settings, updated_at:new Date().toISOString()});
+      } else {
+        const date = k.slice(4), data = state.days[date];
+        if(!data){ dirty.delete(k); continue; }
+        res = await sb.from("days").upsert({user_id:Store.uid, date, data, updated_at:new Date().toISOString()});
+      }
+    }catch(e){ res = {error:e}; }
+    if(res.error){ console.error(res.error); failed = true; break; }
+    if(dirty.get(k) === v) dirty.delete(k); // a newer change made while saving stays queued
+  }
+  Store.save();
+  flushing = false;
+  setSync(failed ? (navigator.onLine ? "error" : "offline") : null);
+  if(dirty.size){ clearTimeout(flushTimer); flushTimer = setTimeout(flush, failed ? 15000 : 500); }
+  if(shareDue && !failed){ shareDue = false; pushMyTotal(); }
+}
+window.addEventListener("online", flush);
+function queueSave(date){
+  markDirty("day:" + date);
+  if(date === todayISO()) shareDue = true;   // my shared total changed
+}
+let shareDue = false;
+function saveSettings(){ markDirty("settings"); }
+function setSync(err){
+  const el = $("#sync"); if(!el) return;
+  el.classList.toggle("err", err === "error");
+  el.textContent = err === "offline" ? "You're offline. Changes are kept on this phone and will sync when you're back online."
+    : err === "error" ? "Couldn't sync the last change. It's kept on this phone and will try again."
+    : dirty.size ? "Saving…" : `Saved to your account${state.email ? ` (${state.email})` : ""}.`;
+}
+/* ---------- Daily reminders ---------- */
+// A "push subscription" is the address your phone's own notification service gives us.
+// We store it so the reminders can reach this phone. No message text is ever stored.
+const PUSH_KEY = CFG.VAPID_PUBLIC_KEY || "";
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!PUSH_KEY;
+const urlB64ToBytes = (s) => {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+};
+function deviceLabel(){
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|iPod/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Phone";
+  const app = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome/.test(ua) ? "Chrome" : /Firefox/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : "Browser";
+  return `${app} on ${os}`;
+}
+async function reminderState(){
+  if(!pushSupported()) return "unsupported";
+  if(Notification.permission === "denied") return "blocked";
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    return (await reg.pushManager.getSubscription()) ? "on" : "off";
+  }catch(e){ return "off"; }
+}
+async function refreshReminders(){
+  state.remind = await reminderState();
+  render();
+}
+async function turnOnReminders(){
+  state.remindBusy = true; state.remindMsg = ""; state.remindErr = false; render();
+  const done = (msg, err) => { state.remindBusy = false; state.remindMsg = msg || ""; state.remindErr = !!err; refreshReminders(); };
+  try{
+    const permission = await Notification.requestPermission();
+    if(permission !== "granted"){
+      return done(permission === "denied"
+        ? "Notifications are blocked for this app. Turn them on in your phone's settings for it, then try again."
+        : "Reminders need permission to show notifications.", true);
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey: urlB64ToBytes(PUSH_KEY)});
+    const json = sub.toJSON();
+    const {error} = await sb.from("push_subscriptions").upsert({
+      endpoint: sub.endpoint,
+      user_id: Store.uid,
+      p256dh: json.keys?.p256dh || null,
+      auth: json.keys?.auth || null,
+      label: deviceLabel(),
+    }, {onConflict:"endpoint"});
+    if(error){
+      await sub.unsubscribe().catch(() => {});
+      return done(error.code === "42P01"
+        ? "Reminders aren't set up in Supabase yet. Run push.sql in the SQL Editor once."
+        : "Couldn't save this phone for reminders. Try again in a moment.", true);
+    }
+    done("Reminders are on for this phone. You'll get a good morning at 7 and a good night at 10:30.");
+  }catch(e){
+    console.error(e);
+    done("This phone wouldn't turn reminders on. On an iPhone the app has to be added to the Home Screen first.", true);
+  }
+}
+async function turnOffReminders(){
+  state.remindBusy = true; render();
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if(sub){
+      await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      await sub.unsubscribe();
+    }
+  }catch(e){ console.error(e); }
+  state.remindBusy = false; state.remindMsg = "Reminders are off for this phone."; state.remindErr = false;
+  refreshReminders();
+}
+async function testReminder(){
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    const hour = new Date().getHours(), morning = hour < 15;
+    await reg.showNotification(morning ? "Good morning" : "Good night", {
+      body: morning ? "This is what your morning reminder looks like. Happy logging!"
+                    : "This is what your evening reminder looks like. Rest, recharge, and happy logging tomorrow!",
+      icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "mfg-daily",
+    });
+    state.remindMsg = "Sent a test to this phone. If you can't see it, check notifications for the app in your phone's settings.";
+    state.remindErr = false;
+  }catch(e){
+    state.remindMsg = "Couldn't show a test notification on this phone."; state.remindErr = true;
+  }
+  render();
+}
+
+/* ---------- Friends: share today's total, and read theirs ---------- */
+// One row per person: username, name, today's date, calories, protein. Nothing else.
+async function pushMyTotal(){
+  const s = state.settings;
+  if(!sb || !Store.uid) return;
+  if(!s.shareTotals || !s.username) return;
+  const today = todayISO(), d = state.days[today];
+  const t = d ? totals(d) : null;
+  const row = {
+    user_id: Store.uid,
+    username: s.username.trim(),
+    display_name: (s.name || "").trim() || s.username.trim(),
+    date: today,
+    kcal: Math.round(t?.kcal || 0),
+    protein: Math.round(t?.protein || 0),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await sb.from("friend_totals").upsert(row, { onConflict: "user_id" });
+  if(!error) return;
+  if(error.code === "23505"){            // somebody already has that username
+    state.friendsErr = true;
+    state.friendsMsg = `The username "${s.username}" is taken. Change it in Account to something else, like adding a number.`;
+    render();
+    return;
+  }
+  if(error.code === "42P01"){            // the table hasn't been created yet
+    state.friendsErr = true;
+    state.friendsMsg = "Friends isn't set up in Supabase yet. Run friends.sql in the SQL Editor once.";
+    render();
+    return;
+  }
+  console.error("Could not share total", error);
+}
+async function stopSharing(){
+  if(!sb || !Store.uid) return;
+  const { error } = await sb.from("friend_totals").delete().eq("user_id", Store.uid);
+  if(error && error.code !== "42P01") console.error("Could not stop sharing", error);
+}
+async function loadFriends(quiet){
+  const list = state.settings.friends || [];
+  if(!sb || !list.length){ state.friendRows = []; return; }
+  if(!quiet){ state.friendsBusy = true; state.friendsMsg = ""; state.friendsErr = false; render(); }
+  const { data, error } = await sb.from("friend_totals")
+    .select("username,display_name,date,kcal,protein,updated_at")
+    .in("username", list);
+  state.friendsBusy = false;
+  if(error){
+    state.friendRows = [];
+    if(!quiet){
+      state.friendsErr = true;
+      state.friendsMsg = error.code === "42P01"
+        ? "Friends isn't set up in Supabase yet. Run friends.sql in the SQL Editor once."
+        : "Couldn't load your friends' totals. Try again in a moment.";
+    }
+  } else {
+    state.friendRows = data || [];
+    const missing = list.filter(u => !(data || []).some(r => (r.username||"").toLowerCase() === u.toLowerCase()));
+    if(!quiet) state.friendsMsg = missing.length
+      ? `No one found for: ${missing.join(", ")}. Check the spelling, and that they've turned sharing on.`
+      : "";
+    if(!quiet) state.friendsErr = false;
+  }
+  render();
+}
+
+async function callAI(body, retry = true){
+  if(!navigator.onLine) throw {code:"offline"};
+  let res;
+  try{
+    res = await sb.functions.invoke("ai", {body});
+  }catch(e){
+    res = {error:e};
+  }
+  const {data, error} = res;
+  if(error){
+    const status = error.context && error.context.status;
+    // A dropped connection to our own server (not a real answer) is worth one quiet second go
+    if(retry && !status){
+      await new Promise(r => setTimeout(r, 1500));
+      return callAI(body, false);
+    }
+    let code = error.name === "FunctionsFetchError" ? "cant_reach" : status === 404 ? "function_missing" : status ? "http_" + status : "unavailable";
+    try{ const j = await error.context.json(); code = j.error || j.msg || j.message || code; }catch(_){}
+    console.error("AI call failed:", code, error);
+    throw {code:String(code).slice(0,60)};
+  }
+  if(data && data.error) throw {code:data.error};
+  return data;
+}
+
+/* ---------- Rendering ---------- */
+function render(){
+  $("#dateLabel").textContent = dLabel(state.date);
+  applyTheme(readTheme());
+  $("#todayBtn").hidden = state.date === todayISO();
+  const tabs = [["today","Today"],["plans","Plans"],["progress","Progress"],["body","Profile"]];
+  $("#tabs").innerHTML = tabs.map(([k,l]) => `<button class="tab" role="tab" aria-selected="${state.tab===k}" data-action="tab" data-tab="${k}">${l}</button>`).join("");
+  const app = $("#app");
+  if(state.tab === "today") app.innerHTML = renderToday();
+  else if(state.tab === "plans") app.innerHTML = renderPlans();
+  else if(state.tab === "progress") app.innerHTML = renderProgress();
+  else app.innerHTML = renderBody();
+}
+
+function metric(label, val, target, unit, cls, foot){
+  const pct = target > 0 ? Math.min(100, val/target*100) : 0;
+  return `<div>
+    <div class="metric-head"><span class="metric-name">${label}</span>
+      <span class="metric-val">${fmt(val)} <small>/ ${fmt(target)} ${unit}</small></span></div>
+    <div class="track t-${cls}" role="progressbar" aria-label="${label}" aria-valuenow="${Math.round(val)}" aria-valuemin="0" aria-valuemax="${Math.round(target)}"><div class="fill f-${cls}" style="width:${pct}%"></div></div>
+    ${foot ? `<div class="metric-foot">${foot}</div>` : ""}
+  </div>`;
+}
+
+function renderToday(){
+  const d = getDay(state.date), t = totals(d);
+  const deficit = t.target - t.kcal;
+  const isToday = state.date === todayISO();
+  let heroCls, big, text;
+  if(t.kcal === 0){ heroCls="none"; big="0"; text=`kcal logged ${isToday?"today":"on this day"}. Your target is ${fmt(t.target)} kcal.`; }
+  else if(deficit >= 0){ heroCls="under"; big=fmt(deficit); text=`kcal under your ${fmt(t.target)} kcal target. That's your deficit.`; }
+  else { heroCls="over"; big=fmt(-deficit); text=`kcal over your ${fmt(t.target)} kcal target.`; }
+  const withWorkout = deficit + t.burned;
+  const heroNote = t.burned > 0
+    ? `Counting your workouts (${fmt(t.burned)} kcal burned), you're ${fmt(Math.abs(withWorkout))} kcal ${withWorkout>=0?"under":"over"}.`
+    : "";
+  const proteinLeft = t.proteinT - t.protein, waterLeft = t.waterT - t.water;
+  const glasses = Math.round(t.water/250), glassT = Math.max(1, Math.round(t.waterT/250));
+
+  // Food log grouped by meal
+  const groups = {};
+  (d.foods||[]).forEach(f => { (groups[mealName(f.meal)] ||= []).push(f); });
+  const order = [...MEALS, ...Object.keys(groups).filter(m => !MEALS.includes(m))];
+  const foodList = (d.foods||[]).length === 0
+    ? `<p class="empty">Nothing logged yet. Type what you ate above, or add a whole meal from the Plans tab.</p>`
+    : order.filter(m => groups[m]).map(m => {
+        const items = groups[m];
+        const k = items.reduce((a,f)=>a+f.kcal*(f.qty||1),0), p = items.reduce((a,f)=>a+f.protein*(f.qty||1),0);
+        return `<div class="meal-group"><div class="meal-group-head">${esc(m)} <span>${fmt(k)} kcal, ${fmt(p)} g protein</span></div>
+          ${items.map(f => `<div class="food"><div class="name">${esc(f.name)}${f.amount ? `, ${esc(f.amount)} ${esc(f.unit)}` : (f.qty && f.qty !== 1 ? ` ×${f.qty}` : "")}<div class="macro">${fmt(f.kcal*(f.qty||1))} kcal, ${fmt(f.protein*(f.qty||1))} g protein</div></div>
+            <button class="x" data-action="removeFood" data-id="${f.id}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("")}
+        </div>`;
+      }).join("");
+
+  // Lookup preview
+  const L = state.lookup;
+  let preview = "";
+  if(L && (L.status === "ready" || L.status === "manual")){
+    const tk = L.items.reduce((a,e)=>a+(num(e.kcal)||0),0), tp = L.items.reduce((a,e)=>a+(num(e.protein)||0),0);
+    preview = `<div class="preview" aria-live="polite">
+      ${L.note ? `<div class="small" style="${L.status==="manual"?"color:var(--bad)":"color:var(--muted)"}">${esc(L.note)}</div>` : ""}
+      ${L.items.map((e,i) => `<div class="pitem">
+        <div class="row between" style="flex-wrap:nowrap"><div class="preview-title">${esc(e.name)}, ${esc(fmtAmt(e.amount))} ${esc(e.unit)}</div>
+          ${L.items.length > 1 ? `<button class="x" data-action="removePreviewItem" data-i="${i}" aria-label="Remove ${esc(e.name)}">×</button>` : ""}</div>
+        <div class="amt-row">
+          <label class="f">Calories (kcal)<input type="number" id="pKcal${i}" data-preview="kcal" data-i="${i}" inputmode="numeric" min="0" value="${esc(e.kcal)}"></label>
+          <label class="f">Protein (g)<input type="number" data-preview="protein" data-i="${i}" inputmode="decimal" min="0" step="0.1" value="${esc(e.protein)}"></label>
+        </div></div>`).join("")}
+      ${L.items.length > 1 ? `<div class="small" style="margin-top:6px"><strong>Together:</strong> ${fmt(tk)} kcal, ${fmt(tp)} g protein</div>` : ""}
+      <div class="row" style="margin-top:12px"><button class="btn primary" data-action="confirmFood">Add to ${esc(state.meal)}</button><button class="btn" data-action="cancelFood">Cancel</button></div>
+    </div>`;
+  } else if(L && L.status === "error"){
+    preview = `<div class="preview" aria-live="polite"><div class="small" style="color:var(--bad)">${esc(L.note)}</div><div class="row" style="margin-top:10px"><button class="btn" data-action="cancelFood">OK</button></div></div>`;
+  }
+  const loading = L && L.status === "loading";
+  const recent = (state.settings.recentFoods || []).slice(0, 8);
+
+  // Workouts
+  const ws = dayWorkouts(d);
+
+  return `
+  <section class="hero" aria-live="polite">
+    ${firstName() ? `<p class="greeting">Hi ${esc(firstName())},</p>` : ""}
+    <div class="hero-line"><span class="hero-big ${heroCls}">${big}</span><span class="hero-text">${text}</span></div>
+    ${heroNote ? `<p class="hero-note">${heroNote}</p>` : ""}
+    <div class="metrics">
+      ${metric("Calories eaten", t.kcal, t.target, "kcal", "kcal")}
+      ${metric("Protein", t.protein, t.proteinT, "g", "protein", proteinLeft > 0 ? `${fmt(proteinLeft)} g still to go` : "Protein target reached")}
+      ${metric("Water", t.water, t.waterT, "ml", "water", waterLeft > 0 ? `${fmt(waterLeft)} ml still to go` : "Water target reached")}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="row between"><h2>Water</h2><span class="num" style="font-size:20px">${fmt(t.water)} ml</span></div>
+    <div class="water-glasses" aria-hidden="true">${Array.from({length:Math.max(glassT,glasses)},(_,i)=>`<span class="glass ${i<glasses?"full":""}"></span>`).join("")}</div>
+    <p class="sub">Each glass is 250 ml.</p>
+    <div class="row">
+      <button class="btn water" data-action="water" data-ml="250">+ 250 ml</button>
+      <button class="btn water" data-action="water" data-ml="300">+ 300 ml</button>
+      <button class="btn water" data-action="water" data-ml="500">+ 500 ml</button>
+      <button class="btn water" data-action="water" data-ml="1000">+ 1 litre</button>
+      <button class="btn" data-action="water" data-ml="-250">− 250 ml</button>
+    </div>
+    <label class="f" style="max-width:220px;margin-top:14px">Or type the total (ml)<input type="number" inputmode="numeric" min="0" step="50" data-change="waterTotal" value="${t.water}"></label>
+  </section>
+
+  <section class="panel">
+    <h2>Food</h2>
+    <p class="sub">Type or say what you ate, or take a photo. The app works out the calories and protein, and you can correct them before adding.</p>
+    <div class="row" role="group" aria-label="Meal">
+      ${MEALS.map(m => `<button class="chip" aria-pressed="${state.meal===m}" data-action="meal" data-meal="${m}">${m}</button>`).join("")}
+    </div>
+    <div class="food-form">
+      <label class="f" for="fName">What did you eat?</label>
+      <div class="name-row" style="margin-top:4px">
+        <input type="text" id="fName" data-food="name" placeholder="e.g. 2 roti and a katori of dal" value="${esc(state.food.name)}" autocomplete="off">
+        ${SR ? `<button class="icon-lg ${state.listening?"on":""}" data-action="voice" aria-label="${state.listening?"Stop listening":"Speak what you ate"}">${ICON_MIC}</button>` : ""}
+        <button class="icon-lg" data-action="photo" aria-label="Take a photo of your food">${ICON_CAM}</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+      ${state.listening ? `<p class="small muted" style="margin:6px 0 0">Listening… say something like "two roti and a katori of dal".</p>` : ""}
+      ${state.voiceMsg ? `<p class="small" style="margin:6px 0 0;color:var(--bad)">${esc(state.voiceMsg)}</p>` : ""}
+      <div class="amt-row">
+        <label class="f">How much (optional)<input type="number" id="fAmt" data-food="amount" inputmode="decimal" min="0" step="any" placeholder="e.g. 150" value="${esc(state.food.amount)}"></label>
+        <label class="f">Unit<select data-food="unit">${UNITS.map(u => `<option ${u===state.food.unit?"selected":""}>${u}</option>`).join("")}</select></label>
+      </div>
+      <button class="btn primary big" data-action="lookup" ${loading?"disabled":""}>${loading ? (L.photo ? "Looking at your photo…" : "Finding calories…") : "Find calories"}</button>
+    </div>
+    ${preview}
+    ${recent.length ? `<div class="recent"><div class="small muted">Eaten recently. Tap to add again, no AI used.</div><div class="row">${recent.map((r,i) => `<button class="chip" data-action="addRecent" data-i="${i}">${esc(r.name)}, ${esc(fmtAmt(r.amount))} ${esc(r.unit)}</button>`).join("")}</div></div>` : ""}
+    <hr class="divider">
+    ${foodList}
+  </section>
+
+  <section class="panel">
+    <div class="row between"><h2>Workout</h2><span class="num" style="font-size:20px">${fmt(t.burned)} kcal burned</span></div>
+    <p class="sub">Pick the type and enter the calories from your Apple Watch. Use active calories, not total, so your resting burn isn't counted twice.</p>
+    <div class="row" role="group" aria-label="Workout type">
+      ${WORKOUT_TYPES.map(x => `<button class="chip" aria-pressed="${state.wType===x}" data-action="wType" data-type="${x}">${x==="Gym"?"Gym workout":x==="HIIT"?"HIIT workout":"Running"}</button>`).join("")}
+    </div>
+    <div class="row" style="margin-top:12px;align-items:end">
+      <label class="f" style="max-width:190px">Calories burned<input type="number" id="wKcal" data-w="kcal" inputmode="numeric" min="0" placeholder="e.g. 420" value="${esc(state.wKcal)}"></label>
+      <button class="btn primary" data-action="addWorkout">Add workout</button>
+    </div>
+    ${ws.length ? `<div style="margin-top:12px">${ws.map(w => `<div class="food"><div class="name">${w.type==="Gym"?"Gym workout":w.type==="HIIT"?"HIIT workout":esc(w.type)}<div class="macro">${fmt(w.kcal)} kcal</div></div><button class="x" data-action="removeWorkout" data-id="${esc(w.id)}" aria-label="Remove workout">×</button></div>`).join("")}</div>` : ""}
+  </section>
+
+  <section class="panel">
+    <h2>Weigh-in</h2>
+    <p class="sub">Optional. Weigh at the same time each morning for fair comparisons.</p>
+    <label class="f" style="max-width:190px">Weight (kg)<input type="number" inputmode="decimal" step="0.1" data-change="weight" value="${d.weightKg ?? ""}" placeholder="${state.settings.weightKg ?? ""}"></label>
+  </section>`;
+}
+
+/* ---------- Built-in food list ---------- */
+// Everyday Indian foods with sensible home-cooked figures. Checked BEFORE any AI, so the
+// things you eat most are instant, free, work offline, and give the same number every time.
+// u = the unit these figures are for, q = how many of it, k = kcal, p = protein grams,
+// g = grams in one of those units (lets you enter grams instead).
+const COMMON_FOODS = [
+  {n:"Tea with milk and sugar", a:["chai","tea","masala chai","masala tea","chai with sugar","tea with sugar","doodh chai"], u:"cup", q:1, k:70, p:2},
+  {n:"Tea without sugar", a:["tea no sugar","chai without sugar","sugarless tea","black tea"], u:"cup", q:1, k:40, p:2},
+  {n:"Coffee with milk and sugar", a:["coffee","milk coffee","filter coffee"], u:"cup", q:1, k:90, p:3},
+  {n:"Black coffee", a:["black coffee no sugar","americano"], u:"cup", q:1, k:5, p:0},
+  {n:"Toned milk", a:["milk","doodh","toned milk"], u:"ml", q:250, k:150, p:8, g:250},
+  {n:"Low fat milk", a:["low fat milk","lowfat milk","skimmed milk","double toned milk"], u:"ml", q:250, k:110, p:8.5, g:250},
+  {n:"Full cream milk", a:["full cream milk","whole milk","full fat milk"], u:"ml", q:250, k:180, p:8, g:250},
+  {n:"Curd", a:["dahi","yoghurt","yogurt","plain curd"], u:"katori", q:1, k:110, p:6, g:150},
+  {n:"Hung curd", a:["greek yogurt","greek yoghurt","hung dahi","thick curd"], u:"g", q:100, k:90, p:10, g:100},
+  {n:"Buttermilk", a:["chaas","chhach","lassi salted","salted lassi"], u:"glass", q:1, k:40, p:2},
+  {n:"Sweet lassi", a:["lassi","meethi lassi"], u:"glass", q:1, k:180, p:6},
+  {n:"Paneer", a:["cottage cheese","raw paneer"], u:"g", q:100, k:265, p:18, g:100},
+  {n:"Paneer bhurji", a:["bhurji","paneer burji"], u:"katori", q:1, k:300, p:19},
+  {n:"Paneer tikka", a:["tandoori paneer","grilled paneer"], u:"g", q:100, k:265, p:18, g:100},
+  {n:"Palak paneer", a:["saag paneer","spinach paneer"], u:"katori", q:1, k:250, p:12},
+  {n:"Shahi paneer", a:["paneer butter masala","butter paneer","paneer makhani"], u:"katori", q:1, k:330, p:13},
+  {n:"Tofu", a:["soya paneer","bean curd"], u:"g", q:100, k:145, p:15, g:100},
+  {n:"Soya chunks (dry)", a:["soya chunks","soya nuggets","nutrela","meal maker"], u:"g", q:50, k:172, p:26, g:50},
+  {n:"Soya chunk curry", a:["soya curry","soya sabzi"], u:"katori", q:1, k:180, p:16},
+  {n:"Dal", a:["daal","cooked dal","dal tadka","yellow dal","toor dal","arhar dal"], u:"katori", q:1, k:160, p:9, g:150},
+  {n:"Moong dal", a:["yellow moong dal","green moong dal","moong"], u:"katori", q:1, k:150, p:9, g:150},
+  {n:"Dal makhani", a:["kali dal","black dal"], u:"katori", q:1, k:280, p:11},
+  {n:"Rajma", a:["kidney beans","rajma curry"], u:"katori", q:1, k:190, p:13, g:150},
+  {n:"Chana masala", a:["chole","chhole","chickpea curry","chana curry"], u:"katori", q:1, k:245, p:13, g:150},
+  {n:"Sambar", a:["sambhar"], u:"katori", q:1, k:110, p:5, g:150},
+  {n:"Kadhi", a:["kadhi pakora","punjabi kadhi","besan kadhi"], u:"katori", q:1, k:220, p:9, g:150},
+  {n:"Khichdi", a:["khichri","moong dal khichdi"], u:"plate", q:1, k:300, p:10},
+  {n:"Rice (cooked)", a:["rice","chawal","steamed rice","white rice","boiled rice"], u:"katori", q:1, k:200, p:4, g:150},
+  {n:"Jeera rice", a:["cumin rice"], u:"katori", q:1, k:230, p:4, g:150},
+  {n:"Curd rice", a:["dahi rice","dahi chawal","thayir sadam"], u:"katori", q:1, k:220, p:6},
+  {n:"Veg biryani", a:["biryani","vegetable biryani","veg pulao","pulao"], u:"plate", q:1, k:450, p:10},
+  {n:"Roti", a:["chapati","chapatti","phulka","tawa roti","wheat roti"], u:"piece", q:1, k:100, p:3, g:40},
+  {n:"Roti with ghee", a:["ghee roti","ghee chapati"], u:"piece", q:1, k:130, p:3},
+  {n:"Plain paratha", a:["paratha","tawa paratha"], u:"piece", q:1, k:200, p:5},
+  {n:"Aloo paratha", a:["potato paratha"], u:"piece", q:1, k:290, p:6},
+  {n:"Naan", a:["butter naan","plain naan"], u:"piece", q:1, k:260, p:7},
+  {n:"Bread slice", a:["bread","white bread","toast"], u:"slice", q:1, k:70, p:2.5},
+  {n:"Brown bread slice", a:["brown bread","multigrain bread","whole wheat bread"], u:"slice", q:1, k:75, p:3},
+  {n:"Poha", a:["pohe","flattened rice"], u:"plate", q:1, k:250, p:5},
+  {n:"Upma", a:["uppma","rava upma"], u:"plate", q:1, k:250, p:6},
+  {n:"Idli", a:["idly"], u:"piece", q:1, k:60, p:2},
+  {n:"Plain dosa", a:["dosa","sada dosa"], u:"piece", q:1, k:170, p:4},
+  {n:"Masala dosa", a:["masala dose"], u:"piece", q:1, k:290, p:6},
+  {n:"Uttapam", a:["uthappam"], u:"piece", q:1, k:200, p:5},
+  {n:"Besan chilla", a:["chilla","cheela","besan cheela"], u:"piece", q:1, k:180, p:9},
+  {n:"Moong dal chilla", a:["moong chilla","moong dal cheela"], u:"piece", q:1, k:150, p:10},
+  {n:"Boiled egg", a:["egg","eggs","boiled eggs","whole egg","anda"], u:"piece", q:1, k:78, p:6.3},
+  {n:"Egg white", a:["egg whites"], u:"piece", q:1, k:17, p:3.6},
+  {n:"Egg omelette", a:["omelette","omelet","anda bhurji","egg bhurji"], u:"piece", q:2, k:220, p:13},
+  {n:"Oats in milk", a:["oats","oatmeal","porridge","masala oats"], u:"bowl", q:1, k:300, p:13},
+  {n:"Oats (dry)", a:["dry oats","raw oats","rolled oats"], u:"g", q:40, k:150, p:5, g:40},
+  {n:"Cornflakes with milk", a:["cornflakes","corn flakes","cereal"], u:"bowl", q:1, k:250, p:8},
+  {n:"Mixed veg sabzi", a:["sabzi","sabji","mixed vegetables","veg curry","vegetable sabzi"], u:"katori", q:1, k:120, p:3, g:150},
+  {n:"Aloo sabzi", a:["potato sabzi","aloo curry","jeera aloo"], u:"katori", q:1, k:160, p:3, g:150},
+  {n:"Bhindi sabzi", a:["bhindi","okra","ladyfinger sabzi"], u:"katori", q:1, k:130, p:2.5, g:150},
+  {n:"Salad", a:["green salad","kachumber","cucumber salad"], u:"bowl", q:1, k:50, p:2},
+  {n:"Sprouts", a:["moong sprouts","sprout salad","sprouts chaat"], u:"katori", q:1, k:110, p:7},
+  {n:"Roasted chana", a:["bhuna chana","roasted gram"], u:"g", q:30, k:110, p:6, g:30},
+  {n:"Peanuts", a:["moongphali","groundnuts","roasted peanuts"], u:"g", q:30, k:170, p:7, g:30},
+  {n:"Almonds", a:["badam","almond"], u:"piece", q:10, k:70, p:2.5},
+  {n:"Walnuts", a:["akhrot","walnut"], u:"piece", q:5, k:65, p:1.5},
+  {n:"Peanut butter", a:["pb"], u:"tbsp", q:1, k:95, p:4},
+  {n:"Whey protein", a:["protein shake","whey","protein powder","whey scoop"], u:"scoop", q:1, k:120, p:24},
+  {n:"Sattu", a:["sattu drink","sattu powder"], u:"g", q:30, k:120, p:6, g:30},
+  {n:"Banana", a:["kela"], u:"piece", q:1, k:105, p:1.3},
+  {n:"Apple", a:["seb"], u:"piece", q:1, k:95, p:0.5},
+  {n:"Orange", a:["santra"], u:"piece", q:1, k:62, p:1.2},
+  {n:"Guava", a:["amrood"], u:"piece", q:1, k:110, p:4},
+  {n:"Papaya", a:["papita"], u:"katori", q:1, k:55, p:0.6},
+  {n:"Mango", a:["aam"], u:"piece", q:1, k:200, p:1.4},
+  {n:"Ghee", a:["clarified butter"], u:"tsp", q:1, k:45, p:0},
+  {n:"Cooking oil", a:["oil","refined oil","mustard oil"], u:"tsp", q:1, k:40, p:0},
+  {n:"Butter", a:["makhan"], u:"tsp", q:1, k:34, p:0},
+  {n:"Sugar", a:["cheeni","white sugar"], u:"tsp", q:1, k:16, p:0},
+  {n:"Honey", a:["shahad"], u:"tsp", q:1, k:21, p:0},
+  {n:"Samosa", a:["samose"], u:"piece", q:1, k:260, p:4},
+  {n:"Pakora", a:["pakoda","bhajiya","fritters"], u:"g", q:100, k:320, p:7, g:100},
+  {n:"Pav bhaji", a:["pavbhaji"], u:"plate", q:1, k:400, p:9},
+  {n:"Chicken breast", a:["chicken","grilled chicken","boiled chicken"], u:"g", q:100, k:165, p:31, g:100},
+  {n:"Chicken curry", a:["chicken masala","murg curry"], u:"katori", q:1, k:250, p:20, g:150},
+  {n:"Fish curry", a:["fish","machli curry"], u:"katori", q:1, k:220, p:22, g:150},
+];
+
+// Strip the amount words out so "1 cup tea with sugar" and "tea with sugar" look the same.
+const AMOUNT_WORDS = "g|gm|gms|gram|grams|ml|l|litre|liter|kg|cup|cups|katori|katoris|katoriya|piece|pieces|pcs|pc|plate|plates|bowl|bowls|glass|glasses|tbsp|tablespoon|tsp|teaspoon|scoop|scoops|slice|slices|serving|servings";
+const SIZE_WORDS = "big|large|small|medium|half|full|one|two|three|a|an|the|of|my|some";
+function normFood(text){
+  return String(text || "").toLowerCase()
+    .replace(/[^a-z0-9. ]+/g, " ")
+    .replace(new RegExp("\\b\\d+(\\.\\d+)?\\s*(" + AMOUNT_WORDS + ")?\\b", "g"), " ")
+    .replace(new RegExp("\\b(" + SIZE_WORDS + ")\\b", "g"), " ")
+    .replace(new RegExp("\\b(" + AMOUNT_WORDS + ")\\b", "g"), " ")
+    .replace(/\s+/g, " ").trim();
+}
+// Built once: every name and alias, exactly as written, pointing at its food.
+const COMMON_INDEX = (() => {
+  const map = new Map();
+  for(const f of COMMON_FOODS){
+    for(const label of [f.n, ...(f.a || [])]){
+      const key = normFood(label);
+      if(key && !map.has(key)) map.set(key, f);
+    }
+  }
+  return map;
+})();
+// Reading "200gm rice", "2 roti", "one katori dal" and so on.
+const UNIT_MAP = {g:"g",gm:"g",gms:"g",gram:"g",grams:"g",ml:"ml",l:"ml",litre:"ml",liter:"ml",
+  cup:"cup",cups:"cup",katori:"katori",katoris:"katori",katoriya:"katori",bowl:"bowl",bowls:"bowl",
+  plate:"plate",plates:"plate",glass:"glass",glasses:"glass",piece:"piece",pieces:"piece",pcs:"piece",pc:"piece",
+  tbsp:"tbsp",tablespoon:"tbsp",tsp:"tsp",teaspoon:"tsp",scoop:"scoop",scoops:"scoop",slice:"slice",slices:"slice"};
+const WORD_NUM = {half:0.5, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10};
+function parseAmount(text){
+  const words = String(text || "").toLowerCase().replace(/[^a-z0-9. ]+/g, " ").replace(/\s+/g, " ").trim().split(" ");
+  for(let i = 0; i < words.length; i++){
+    const stuck = words[i].match(/^(\d+(?:\.\d+)?)([a-z]+)$/);          // "200gm" written together
+    if(stuck && UNIT_MAP[stuck[2]]) return {amount: parseFloat(stuck[1]), unit: UNIT_MAP[stuck[2]]};
+    const n = /^\d+(\.\d+)?$/.test(words[i]) ? parseFloat(words[i]) : WORD_NUM[words[i]];
+    if(n != null){
+      let j = i + 1;                                                     // skip "big", "large"...
+      while(j < words.length && /^(big|large|small|medium|full|heaped|level)$/.test(words[j])) j++;
+      return {amount: n, unit: UNIT_MAP[words[j]] || null};
+    }
+  }
+  return {amount: null, unit: null};
+}
+// Exact match only. Anything it doesn't know goes to the AI, as before.
+function findCommon(name, amount, unit){
+  const hit = COMMON_INDEX.get(normFood(name));
+  if(!hit) return null;
+  let amt = amount, chosen = unit;
+  if(!amt){                            // nothing in the amount box: read it from what you typed
+    const p = parseAmount(name);
+    amt = p.amount;
+    chosen = unit || p.unit;
+  }
+  if(!amt) return {food:hit, amount:hit.q, unit:hit.u, factor:1};
+  const amount2 = amt, u = chosen || hit.u;                             // "2 roti" means 2 pieces
+  if(u === hit.u) return {food:hit, amount:amount2, unit:u, factor: amount2 / hit.q};
+  if((u === "g" || u === "ml") && hit.g) return {food:hit, amount:amount2, unit:u, factor: amount2 / hit.g};
+  return null;                        // a unit we can't convert safely: let the AI judge
+}
+// A plate like "2 roti and dal" or "1 katori kadhi with 200gm rice". Every part must be known,
+// or the whole thing goes to the AI. The single-food match is tried first, so "tea with sugar"
+// stays one food. If one part's name already contains another ("Oats in milk" and "milk"),
+// we don't split, to avoid counting the milk twice.
+function findCommonMeal(text){
+  const parts = String(text || "").split(/\s*(?:,|\+|\band\b|\bwith\b|\baur\b)\s*/i)
+    .map(p => p.trim()).filter(Boolean);
+  if(parts.length < 2) return null;
+  const items = [];
+  for(const part of parts){
+    const hit = findCommon(part, null, null);
+    if(!hit) return null;                              // one unknown part: hand the lot to the AI
+    items.push(hit);
+  }
+  // If two of the matched foods share a real word, one probably already contains the other
+  // ("Oats in milk" and "Toned milk"), so we don't add both.
+  const FILLER = new Set(["in","with","and","of","cooked","dry","plain","raw","white","fresh"]);
+  const words = items.map(i => new Set(normFood(i.food.n).split(" ").filter(w => w && !FILLER.has(w))));
+  for(let a = 0; a < words.length; a++){
+    for(let b = a + 1; b < words.length; b++){
+      for(const w of words[a]) if(words[b].has(w)) return null;            // would double count
+    }
+  }
+  return items;
+}
+
+/* ---------- Foods you've logged before ---------- */
+// Exact match only, on the same name and unit: no guessing, so what you see is what you saved.
+const findRecent = (name, unit) =>
+  (state.settings.recentFoods || []).find(r =>
+    r.key === name.trim().toLowerCase().replace(/\s+/g, " ") && r.unit === unit && r.amount > 0);
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const fmtAmt = n => { const v = Number(n); return Number.isFinite(v) ? String(Math.round(v*10)/10) : String(n ?? ""); };
+function cleanItems(arr){
+  return (Array.isArray(arr) ? arr : []).slice(0,12).map(i => ({
+    name:String(i.name||"").slice(0,80), amount:Number(i.amount)||1, unit:String(i.unit||"serving").slice(0,12),
+    kcal:Math.round(Number(i.kcal)), protein:Math.round(Number(i.protein)*10)/10
+  })).filter(i => i.name && Number.isFinite(i.kcal) && i.kcal >= 0 && Number.isFinite(i.protein) && i.protein >= 0);
+}
+function aiErrorText(code, what){
+  if(code === "offline") return `You're offline, so type the ${what} yourself.`;
+  if(code === "rate_limited_minute") return `Too many AI requests in the last minute. Wait about a minute and tap Find calories again.`;
+  if(code === "rate_limited" || code === "rate_limited_day") return `Google's free daily AI limit is used up. It resets at 1 pm Qatar time. Type the ${what} yourself for now.`;
+  const why = {
+    not_configured: "The Gemini key hasn't been added in Supabase yet.",
+    bad_key: "The Gemini key isn't being accepted. Check GEMINI_API_KEY in Supabase.",
+    model_gone: "The Gemini model isn't available. Update the ai function.",
+    not_signed_in: "Your login has expired. Log out and log in again.",
+    function_missing: "The ai function isn't set up in Supabase yet.",
+    cant_reach: "Your Supabase project couldn't be reached. It may be paused: open supabase.com and restore it.",
+    busy_server: "Google's AI didn't answer in time. Wait a few seconds and try again.",
+    busy: "Google's AI was busy just now. Wait a few seconds and tap Find calories again.",
+    cant_reach_google: "Google's AI didn't answer in time. Wait a few seconds and tap Find calories again."
+  }[code] || (/^gemini_5/.test(code) ? "Google's AI was busy just now. Wait a few seconds and try again." : "");
+  return `Couldn't work out the ${what} this time. Type them yourself, or try again. ${why || ""} (Error: ${code || "unknown"})`.replace("  ", " ");
+}
+
+async function lookupFood(){
+  const name = state.food.name.trim(), amt = num(state.food.amount), unit = state.food.unit;
+  if(!name){ $("#fName")?.focus(); return; }
+  const amount = amt && amt > 0 ? amt : null;
+  const key = name.toLowerCase().replace(/\s+/g, " ");
+  // Logged this exact food before? Reuse your own numbers, scaled to today's amount.
+  // No AI, no waiting, and the same calories every time.
+  if(amount){
+    const prev = findRecent(name, unit);
+    if(prev){
+      const f = amount / prev.amount;
+      state.lookup = {status:"ready", items:[{key:prev.key, name:prev.name, amount, unit,
+          kcal: Math.round(prev.kcal * f), protein: Math.round(prev.protein * f * 10) / 10}],
+        note: f === 1 ? "Your saved numbers for this. No AI needed."
+          : `Scaled from your saved ${fmtAmt(prev.amount)} ${prev.unit}. No AI needed.`};
+      render(); return;
+    }
+  }
+  // In the built-in list? Then no AI, no waiting, and it works with no internet.
+  const single = findCommon(name, amount, unit);
+  const known = single ? [single] : (amount ? null : findCommonMeal(name));
+  if(known){
+    state.lookup = {status:"ready",
+      items: known.map((c, i) => ({key: known.length === 1 ? key : c.food.n.toLowerCase(),
+        name:c.food.n, amount:c.amount, unit:c.unit,
+        kcal: Math.round(c.food.k * c.factor), protein: Math.round(c.food.p * c.factor * 10) / 10})),
+      note:"From the built-in food list, so no internet needed. Change the numbers if yours differ."};
+    render(); return;
+  }
+  state.lookup = {status:"loading"}; render();
+  try{
+    const out = await callAI({task:"food_text", name, amount, unit});
+    const items = cleanItems(out.items);
+    if(!items.length) throw {code:"bad_shape"};
+    items.forEach(i => { i.key = items.length === 1 ? key : i.name.toLowerCase(); });
+    const via = out.via === "backup" ? "Answered by the backup AI, because Google was slow. " : "";
+    state.lookup = {status:"ready", items, note: via + String(out.note||"")};
+  }catch(err){
+    state.lookup = {status:"manual", items:[{key, name, amount:amount ?? 1, unit:amount ? unit : "serving", kcal:"", protein:""}], note:aiErrorText(err && err.code, "calories and protein")};
+  }
+  render();
+}
+
+function shrinkImage(file, max, quality){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", quality).split(",")[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject({code:"bad_image"}); };
+    img.src = url;
+  });
+}
+async function handlePhoto(file){
+  if(!file) return;
+  state.lookup = {status:"loading", photo:true}; render();
+  try{
+    const image = await shrinkImage(file, 1024, 0.8);
+    const out = await callAI({task:"food_photo", image, mime:"image/jpeg", hint:state.food.name.trim()});
+    const items = cleanItems(out.items);
+    if(!items.length) throw {code:"no_food"};
+    items.forEach(i => { i.key = i.name.toLowerCase(); });
+    const via = out.via === "backup" ? "Answered by the backup AI, because Google was slow. " : "";
+    state.lookup = {status:"ready", items, note: via + String(out.note || "Guessed from the photo, so check the amounts.")};
+  }catch(err){
+    const c = err && err.code;
+    state.lookup = {status:"error", note: c === "no_food" ? "Couldn't spot any food in that photo. Try again closer up, or type it in."
+      : c === "bad_image" ? "Couldn't open that photo. Try taking it again." : aiErrorText(c, "food")};
+  }
+  render();
+}
+
+let recog = null;
+function toggleVoice(){
+  if(!SR) return;
+  if(state.listening && recog){ recog.stop(); return; }
+  recog = new SR();
+  recog.lang = state.settings.voiceLang || "en-IN";
+  recog.interimResults = true;
+  let heard = false;
+  state.listening = true; state.voiceMsg = ""; render();
+  recog.onresult = e => {
+    const text = [...e.results].map(r => r[0].transcript).join(" ").trim();
+    if(!text) return;
+    heard = true; state.food.name = text; state.food.amount = "";
+    const el = $("#fName"); if(el) el.value = text;
+    const a = $("#fAmt"); if(a) a.value = "";
+  };
+  recog.onerror = e => { state.voiceMsg = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is blocked. Allow it in your browser settings, or use your keyboard's mic button." : e.error === "no-speech" ? "Didn't hear anything. Tap the mic and try again." : ""; };
+  recog.onend = () => { state.listening = false; recog = null; render(); if(heard) lookupFood(); };
+  try{ recog.start(); }catch(e){ state.listening = false; render(); }
+}
+
+function mealTotals(md){ let k=0,p=0; md.meals.forEach(m=>m.items.forEach(i=>{k+=i.kcal;p+=i.protein;})); return {k,p}; }
+
+function renderPlans(){
+  const today = weekIndex(state.date);
+  const week = WEEK.map((key,i) => {
+    const wk = findWorkout(key), min = wk.blocks.reduce((a,b)=>a+b.min,0), dk = "w-"+key;
+    return `<details class="plan" data-key="${dk}" ${state.open.has(dk)?"open":""}>
+      <summary><span class="dayname">${WEEKDAYS[i]}</span><span class="plan-title"><strong>${esc(wk.title)}${i===today?" (this day)":""}</strong><span class="small muted">${esc(wk.focus)}, ${min} min</span></span></summary>
+      <div class="plan-body">${blocksList(wk)}</div>
+    </details>`;
+  }).join("");
+  const customW = (state.settings.customWorkouts||[]).map(wk => {
+    const min = wk.blocks.reduce((a,b)=>a+b.min,0), dk="cw-"+wk.key;
+    return `<details class="plan" data-key="${dk}" ${state.open.has(dk)?"open":""}>
+      <summary><span class="plan-title"><strong>${esc(wk.title)}</strong><span class="small muted">${esc(wk.type)}, ${min} min, made by AI</span></span></summary>
+      <div class="plan-body">${blocksList(wk)}<div class="row" style="margin-top:10px"><button class="btn" data-action="delCustom" data-kind="workout" data-key="${esc(wk.key)}">Delete</button></div></div>
+    </details>`;
+  }).join("");
+
+  const meals = allMealDays().map(md => {
+    const {k,p} = mealTotals(md), dk = "m-"+md.key, custom = md.key.startsWith("ai-");
+    return `<details class="plan" data-key="${dk}" ${state.open.has(dk)?"open":""}>
+      <summary><span class="plan-title"><strong>${esc(md.title)}</strong><span class="small muted">${fmt(k)} kcal, ${fmt(p)} g protein${custom?", made by AI":""}</span></span></summary>
+      <div class="plan-body">
+        ${md.meals.map((m,mi) => { const mk=m.items.reduce((a,i)=>a+i.kcal,0), mp=m.items.reduce((a,i)=>a+i.protein,0);
+          return `<div class="meal-card"><div class="row between"><h3>${esc(mealName(m.name))}</h3><button class="link-btn" data-action="addMeal" data-key="${esc(md.key)}" data-mi="${mi}">Add to log</button></div>
+          <div class="small">${m.items.map(i=>esc(i.name)).join(", ")}</div>
+          <div class="small muted">${fmt(mk)} kcal, ${fmt(mp)} g protein</div></div>`; }).join("")}
+        <div class="row" style="margin-top:10px"><button class="btn primary" data-action="addMealDay" data-key="${esc(md.key)}">Add whole day to ${dLabel(state.date)}</button>
+        ${custom ? `<button class="btn" data-action="delCustom" data-kind="meal" data-key="${esc(md.key)}">Delete</button>` : ""}</div>
+      </div>
+    </details>`;
+  }).join("");
+
+  const ai = `
+    <section class="ai">
+      <h2>Ask AI for a new plan</h2>
+      <p class="sub">Describe what you want and the AI will make a meal day around your ${fmt(state.settings.targetKcal)} kcal and ${fmt(state.settings.proteinG)} g protein targets, or a new 45–50 minute session. It gets saved to your plans.</p>
+      <textarea id="aiPrefs" placeholder="e.g. no onion or garlic, only dumbbells at home, more rajma, low-oil dinner">${esc(state.aiPrefs||"")}</textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" data-action="ask" data-kind="meal" ${state.aiBusy?"disabled":""}>Make a meal day</button>
+        <button class="btn" data-action="ask" data-kind="workout" ${state.aiBusy?"disabled":""}>Make a workout</button>
+      </div>
+      ${state.aiMsg ? `<p class="small ${state.aiErr?"":"muted"}" style="margin-top:10px;${state.aiErr?"color:var(--bad)":""}" aria-live="polite">${esc(state.aiMsg)}</p>` : ""}
+    </section>`;
+
+  return `
+  <section style="margin-top:22px">
+    <h2>Weekly workout plan</h2>
+    <p class="sub">Three strength days, two high-intensity days, one steady cardio day and one rest day. Each gym session is 45–50 minutes. Tap a day to see it.</p>
+    ${week}
+    ${customW ? `<h3 style="margin-top:18px">Your extra sessions</h3>${customW}` : ""}
+  </section>
+  <section style="margin-top:28px">
+    <h2>High-protein vegetarian meal days</h2>
+    <p class="sub">Indian home food, no meat, fish or eggs. Each day lands near 1,800 kcal and 110–120 g protein. Rotate them so you don't get bored.</p>
+    ${meals}
+  </section>
+  ${ai}`;
+}
+function blocksList(wk){
+  return wk.blocks.map(b => `<div class="block" style="grid-template-columns:1fr auto"><span><span class="bname">${esc(b.name)}</span><span class="bdetail" style="display:block">${esc(b.detail)}</span></span><span class="min">${b.min} min</span></div>`).join("");
+}
+
+function renderProgress(){
+  const n = state.range;
+  const start = state.settings.startDate || state.date;
+  const dates = Array.from({length:n}, (_,i) => addDays(state.date, i-(n-1))).filter(x => x >= start);
+  const startNote = `<p class="note">Your chart starts on ${dLabel(start)}. Older days are hidden, not deleted.${start !== todayISO() ? ` <button class="link-btn" data-action="startFresh">Start fresh from today</button>` : ""}</p>`;
+  if(!dates.length) return `<section style="margin-top:22px"><h2>Progress</h2><p class="empty">Your chart starts on ${dLabel(start)}. Pick a later day to see progress.</p></section>
+  ${renderFriends()}`;
+  const rows = dates.map(date => {
+    const d = state.days[date];
+    if(!d) return {date, logged:false};
+    const t = totals(d);
+    const logged = (d.foods||[]).length > 0;
+    return {date, logged, kcal:t.kcal, protein:t.protein, water:t.water, target:t.target, proteinT:t.proteinT, waterT:t.waterT,
+      deficit: logged ? t.target - t.kcal : null, burned:t.burned, weight:d.weightKg, workout: dayWorkouts(d).length ? "yes" : ""};
+  });
+  const logged = rows.filter(r => r.logged);
+  const avg = key => logged.length ? logged.reduce((a,r)=>a+(r[key]||0),0)/logged.length : 0;
+  const waterDays = rows.filter(r => r.water > 0);
+  const sessions = rows.filter(r => r.workout).length;
+  const totalDef = logged.reduce((a,r)=>a+r.deficit,0);
+  const target = state.settings.targetKcal;
+
+  const weights = rows.filter(r => r.weight);
+  const stats = logged.length ? `
+    <div class="stats">
+      <div class="stat"><div class="v">${fmt(avg("kcal"))}</div><div class="l">average kcal per logged day</div></div>
+      <div class="stat"><div class="v">${fmt(avg("protein"))} g</div><div class="l">average protein</div></div>
+      <div class="stat"><div class="v">${fmt(waterDays.length ? waterDays.reduce((a,r)=>a+r.water,0)/waterDays.length : 0)} ml</div><div class="l">average water</div></div>
+      <div class="stat"><div class="v" style="color:${totalDef>=0?"var(--good)":"var(--bad)"}">${fmt(Math.abs(totalDef))}</div><div class="l">kcal total ${totalDef>=0?"deficit":"surplus"} (about ${(Math.abs(totalDef)/7700).toFixed(2)} kg of fat)</div></div>
+      <div class="stat"><div class="v">${sessions}</div><div class="l">workouts done</div></div>
+    </div>` : `<p class="empty">No food logged in this range yet. Log a day on the Today tab and your charts show up here.</p>`;
+
+  const tableRows = [...rows].reverse().map(r => `<tr><td>${dLabel(r.date)}</td>
+    <td>${r.logged?fmt(r.kcal):"–"}</td><td>${r.logged?fmt(r.protein)+" g":"–"}</td><td>${r.water?fmt(r.water)+" ml":"–"}</td>
+    <td>${r.burned?fmt(r.burned):"–"}</td>
+    <td class="${r.deficit==null?"":r.deficit>=0?"pos":"neg"}">${r.deficit==null?"–":(r.deficit>=0?"":"+")+fmt(Math.abs(r.deficit))}</td>
+    <td>${r.weight?r.weight+" kg":"–"}</td></tr>`).join("");
+
+  return `
+  <section style="margin-top:22px">
+    <div class="row between"><h2>Progress</h2>
+      <div class="row" role="group" aria-label="Range">${[7,14,30].map(x=>`<button class="chip" aria-pressed="${n===x}" data-action="range" data-n="${x}">${x} days</button>`).join("")}</div>
+    </div>
+    <p class="sub">Up to ${dLabel(state.date)}. Deficit means how far under your calorie target you ate. 7,700 kcal is roughly 1 kg of body fat.</p>
+    ${stats}
+    ${logged.length ? `<div class="row" style="margin-top:14px"><button class="btn" data-action="shareWeek">Share last 7 days on WhatsApp</button></div>` : ""}
+    ${startNote}
+  </section>
+  ${logged.length ? `
+  <section class="panel"><h3>Calories eaten</h3><p class="sub">Dashed line is your target (${fmt(target)} kcal).</p>
+    <div class="chart">${barChart(rows, r=>r.logged?r.kcal:null, r=>r.target, "var(--kcal)")}</div></section>
+  <section class="panel"><h3>Deficit from target</h3><p class="sub">Green bars are under target, red bars are over.</p>
+    <div class="chart">${barChart(rows, r=>r.deficit, null, null, true)}</div></section>
+  <section class="panel"><h3>Protein</h3><p class="sub">Dashed line is your target (${fmt(state.settings.proteinG)} g).</p>
+    <div class="chart">${barChart(rows, r=>r.logged?r.protein:null, r=>r.proteinT, "var(--protein)")}</div></section>` : ""}
+  ${waterDays.length ? `<section class="panel"><h3>Water</h3><p class="sub">Dashed line is your target (${fmt(state.settings.waterMl)} ml).</p>
+    <div class="chart">${barChart(rows, r=>r.water||null, r=>r.waterT, "var(--water)")}</div></section>` : ""}
+  ${weights.length >= 2 ? `<section class="panel"><h3>Weight</h3><div class="chart">${lineChart(rows)}</div></section>` : ""}
+  ${renderFriends()}
+  <section class="panel"><h3>Daily chart</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Day</th><th>Eaten (kcal)</th><th>Protein</th><th>Water</th><th>Burned</th><th>Deficit</th><th>Weight</th></tr></thead>
+      <tbody>${tableRows}</tbody></table></div>
+    <p class="note">In the deficit column, a plain number is under target and "+" means you ate that much over.</p>
+  </section>`;
+}
+
+function barChart(rows, getV, getT, color, signed=false){
+  const W=680, H=200, L=46, R=10, T=12, B=26;
+  const vals = rows.map(getV);
+  const targets = getT ? rows.map(r => r.logged || r.water ? getT(r) : null) : [];
+  const present = vals.filter(v => v != null);
+  let max = Math.max(1, ...present.map(v=>Math.abs(v)), ...targets.filter(Boolean));
+  max *= 1.12;
+  const min = signed ? -max : 0;
+  const y = v => T + (max - v) / (max - min) * (H - T - B);
+  const n = rows.length, step = (W - L - R) / n, bw = Math.max(4, step * .62);
+  const every = n > 14 ? 5 : n > 7 ? 2 : 1;
+  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart"><g>`;
+  [max, signed ? 0 : max/2].forEach(g => { out += `<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end">${fmt(g)}</text>`; });
+  if(signed) out += `<text x="${L-6}" y="${y(min)+4}" text-anchor="end">-${fmt(max)}</text>`;
+  out += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-width="1"/>`;
+  rows.forEach((r,i) => {
+    const v = vals[i], x = L + i*step + (step-bw)/2;
+    if(v != null){
+      const top = y(Math.max(0,v)), h = Math.abs(y(v) - y(0));
+      const fill = signed ? (v >= 0 ? "var(--good)" : "var(--bad)") : color;
+      out += `<rect x="${x}" y="${top}" width="${bw}" height="${Math.max(1,h)}" rx="3" style="fill:${fill}"><title>${dLabel(r.date)}: ${fmt(v)}</title></rect>`;
+    }
+    if(getT && targets[i]) out += `<line x1="${x-2}" x2="${x+bw+2}" y1="${y(targets[i])}" y2="${y(targets[i])}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/>`;
+    if(i % every === 0 || i === n-1) out += `<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${shortLabel(r.date)}</text>`;
+  });
+  return out + `</g></svg>`;
+}
+function lineChart(rows){
+  const W=680, H=180, L=46, R=10, T=14, B=26;
+  const pts = rows.map((r,i)=>({i, v:r.weight, date:r.date})).filter(p=>p.v);
+  const vs = pts.map(p=>p.v); let lo = Math.min(...vs)-1, hi = Math.max(...vs)+1;
+  const n = rows.length, step = (W-L-R)/Math.max(1,n-1);
+  const x = i => L + i*step, y = v => T + (hi-v)/(hi-lo)*(H-T-B);
+  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight chart">`;
+  [hi, (hi+lo)/2, lo].forEach(g => out += `<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end">${g.toFixed(1)}</text>`);
+  out += `<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${pts.map(p=>`${x(p.i)},${y(p.v)}`).join(" ")}"/>`;
+  pts.forEach(p => out += `<circle cx="${x(p.i)}" cy="${y(p.v)}" r="4" style="fill:var(--surface)" stroke="var(--ink)" stroke-width="2"><title>${dLabel(p.date)}: ${p.v} kg</title></circle>`);
+  const every = n > 14 ? 5 : n > 7 ? 2 : 1;
+  rows.forEach((r,i) => { if(i % every === 0 || i === n-1) out += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${shortLabel(r.date)}</text>`; });
+  return out + `</svg>`;
+}
+
+function renderBody(){
+  const s = state.settings;
+  const field = (label, f, extra="") => `<label class="f">${label}<input type="number" data-change="setting" data-field="${f}" value="${s[f] ?? ""}" ${extra}></label>`;
+  return `
+  <section class="panel" style="margin-top:22px">
+    <h2>Body</h2>
+    <p class="sub">Changes save automatically. Weigh-ins on the Today tab also update your weight here.</p>
+    <div class="row" role="group" aria-label="Sex">
+      ${[["male","Male"],["female","Female"]].map(([v,l]) => `<button class="chip" aria-pressed="${s.sex===v}" data-action="setSex" data-sex="${v}">${l}</button>`).join("")}
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <label class="f">Date of birth<input type="text" inputmode="numeric" autocomplete="bday" placeholder="DDMMYYYY" data-change="dob" value="${esc(fmtDob(s.dob))}"></label>
+      ${field("Height (cm)", "heightCm", 'inputmode="decimal"')}
+      ${field("Current weight (kg)", "weightKg", 'inputmode="decimal" step="0.1"')}
+    </div>
+    <p class="small muted" style="margin:8px 0 0">${s.dob ? `You're ${ageNow()} years old.` : "Just type the numbers, like 14031999 for 14 March 1999. The slashes are added for you."}</p>
+    <div id="bodyStats">${bodyStats()}</div>
+  </section>
+  <section class="panel">
+    <h2>Daily targets</h2>
+    <p class="sub">Change these any time. Past days keep the target they had, so your history stays accurate.</p>
+    <div class="small muted" style="font-weight:600">How active are you?</div>
+    <div class="row" role="group" aria-label="Activity level" style="margin:6px 0 14px">
+      ${ACTIVITY.map(a => `<button class="chip" aria-pressed="${activityOf().key===a.key}" data-action="setActivity" data-key="${a.key}">${esc(a.label)}</button>`).join("")}
+    </div>
+    <div class="grid2">
+      ${field("Calorie target (kcal)", "targetKcal", 'inputmode="numeric"')}
+      ${field("Protein target (g)", "proteinG", 'inputmode="numeric"')}
+      ${field("Water target (ml)", "waterMl", 'inputmode="numeric" step="250"')}
+    </div>
+    <div id="targetNotes">${targetNotes()}</div>
+  </section>
+  <section class="panel">
+    <h2>Account</h2>
+    <p class="sub">Your weekly summary is emailed to ${esc(state.email||"your login email")} every Monday morning.</p>
+    <div class="row" style="margin-bottom:6px"><button class="btn primary" data-action="sendReport" ${state.reportBusy?"disabled":""}>${state.reportBusy ? "Sending…" : "Send my report now"}</button></div>
+    <p class="small ${state.reportErr?"":"muted"}" style="margin:0 0 16px;${state.reportErr?"color:var(--bad)":""}" aria-live="polite">${esc(state.reportMsg || "Emails you a report of the last 7 days, up to today.")}</p>
+    <label class="f" style="max-width:260px">Your first name (for the email)<input type="text" data-change="settingText" data-field="name" value="${esc(s.name||"")}" autocomplete="given-name"></label>
+    <label class="f" style="max-width:260px;margin-top:12px">Your username<input type="text" data-change="username" value="${esc(s.username||"")}" autocapitalize="none" spellcheck="false" placeholder="${esc(makeUsername(s.name, s.dob) || "name + birth year")}"></label>
+    <p class="small muted" style="margin:6px 0 0">${s.username ? "Share this with family or friends so they can see your daily total." : "First four letters of your name plus your birth year. Fill in your name and date of birth and it fills itself in."}</p>
+    ${SR ? `<div style="margin-top:14px"><div class="small muted" style="font-weight:600">Voice input language</div>
+      <div class="row" role="group" aria-label="Voice language" style="margin-top:6px">${[["en-IN","English"],["hi-IN","Hindi"]].map(([v,l]) => `<button class="chip" aria-pressed="${(s.voiceLang||"en-IN")===v}" data-action="setVoice" data-lang="${v}">${l}</button>`).join("")}</div></div>` : ""}
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <div class="row between" style="align-items:center">
+        <span class="small" style="font-weight:600">Daily reminders</span>
+        ${state.remind === "unsupported"
+          ? `<span class="small muted">Not available here</span>`
+          : `<button class="chip" data-action="toggleRemind" aria-pressed="${state.remind === "on"}" ${state.remindBusy?"disabled":""}>${state.remindBusy ? "…" : state.remind === "on" ? "On" : "Off"}</button>`}
+      </div>
+      <p class="note" style="margin-top:6px">A good morning at 7am and a good night at 10:30pm, each with a short line to keep you going. Set per phone, so turn it on wherever you want it.</p>
+      ${state.remind === "on" ? `<div class="row"><button class="btn" data-action="testRemind">Show me what it looks like</button></div>` : ""}
+      ${state.remind === "unsupported" ? `<p class="note">This browser can't show reminders. On an iPhone, open the app from the Home Screen icon rather than Safari.</p>` : ""}
+      ${state.remindMsg ? `<p class="small ${state.remindErr?"":"muted"}" style="margin:8px 0 0;${state.remindErr?"color:var(--bad)":""}" aria-live="polite">${esc(state.remindMsg)}</p>` : ""}
+    </div>
+    <div class="row" style="margin-top:16px"><button class="btn" data-action="checkAI" ${state.diagBusy?"disabled":""}>${state.diagBusy?"Checking…":"Check which AI models work"}</button><button class="btn" data-action="logout">Log out</button></div>
+    ${state.diagMsg ? `<p class="small muted" style="margin:10px 0 0;white-space:pre-line" aria-live="polite">${esc(state.diagMsg)}</p>` : ""}
+  </section>
+`;
+}
+
+function renderFriends(){
+  const s = state.settings;
+  return `
+  <section class="panel">
+    <h2>Friends</h2>
+    <p class="sub">Add someone's username to see what they've eaten today. They see yours the same way.</p>
+    <div class="row" style="align-items:end">
+      <label class="f grow" style="max-width:260px">Their username<input type="text" id="friendUser" autocapitalize="none" spellcheck="false" placeholder="e.g. mana1999"></label>
+      <button class="btn primary" data-action="addFriend">Add</button>
+      ${(s.friends||[]).length ? `<button class="btn" data-action="loadFriends" ${state.friendsBusy?"disabled":""}>${state.friendsBusy?"Checking…":"Refresh"}</button>` : ""}
+    </div>
+    ${state.friendsMsg ? `<p class="small" style="margin:8px 0 0;${state.friendsErr?"color:var(--bad)":"color:var(--muted)"}" aria-live="polite">${esc(state.friendsMsg)}</p>` : ""}
+    ${(s.friends||[]).length ? `<div style="margin-top:12px">${(s.friends||[]).map(u => {
+        const row = (state.friendRows||[]).find(r => (r.username||"").toLowerCase() === u.toLowerCase());
+        const fresh = row && row.date === todayISO();
+        return `<div class="friend">
+          <div class="who"><strong>${esc(row?.display_name || u)}</strong><div class="macro small muted">${esc(u)}${row ? (fresh ? "" : " · nothing logged today") : " · not found yet"}</div></div>
+          <div class="kcal">${fresh ? fmt(row.kcal) + " kcal" : "–"}</div>
+          <button class="x" data-action="delFriend" data-user="${esc(u)}" aria-label="Remove ${esc(u)}">×</button>
+        </div>`;
+      }).join("")}</div>` : ""}
+    <div class="row between" style="margin-top:16px;align-items:center">
+      <span class="small">Share my daily total</span>
+      <button class="chip" data-action="toggleShare" aria-pressed="${!!s.shareTotals}">${s.shareTotals ? "On" : "Off"}</button>
+    </div>
+    <p class="note">When this is on, anyone who knows your username can see your name and today's calories and protein. Nothing else is shared: no food names, no weight, no history. Turn it off and your row is removed.</p>
+  </section>`;
+}
+
+function bodyStats(){
+  const s = state.settings, h = s.heightCm, w = s.weightKg;
+  if(!h) return `<p class="note">Add your height to see your BMI and healthy weight.</p>`;
+  const m2 = (h/100) ** 2, lo = 18.5*m2, hi = 24.9*m2, asianHi = 22.9*m2;
+  let out = "";
+  if(w){
+    const bmi = w / m2;
+    const cat = bmi < 18.5 ? "Underweight" : bmi < 25 ? "Healthy" : bmi < 30 ? "Overweight" : "Obese";
+    const pos = Math.max(1, Math.min(99, (bmi - 15) / 25 * 100));
+    out += `<div class="bmi-head"><span class="bmi-num">${bmi.toFixed(1)}</span><span>BMI, which is <strong>${cat.toLowerCase()}</strong></span></div>
+      <div class="bmi-scale" role="img" aria-label="BMI scale with your BMI of ${bmi.toFixed(1)} marked">
+        <div class="seg s-under" style="width:14%"></div><div class="seg s-healthy" style="width:26%"></div><div class="seg s-over" style="width:20%"></div><div class="seg s-obese" style="width:40%"></div>
+        <div class="bmi-marker" style="left:${pos}%"></div>
+      </div>
+      <div class="bmi-ticks" aria-hidden="true"><span style="left:14%">18.5</span><span style="left:40%">25</span><span style="left:60%">30</span></div>
+      <div class="bmi-legend"><span><i class="s-under"></i>Underweight</span><span><i class="s-healthy"></i>Healthy</span><span><i class="s-over"></i>Overweight</span><span><i class="s-obese"></i>Obese</span></div>`;
+  }
+  let ideal = "";
+  if(s.sex && h >= 152){
+    const iw = (s.sex === "male" ? 50 : 45.5) + 2.3 * ((h/2.54) - 60);
+    ideal = `A common ideal-weight formula (the Devine formula) puts you at about <strong>${Math.round(iw)} kg</strong>.`;
+  } else if(!s.sex){
+    ideal = "Pick male or female above to see a single ideal weight.";
+  }
+  let gap = "";
+  if(w){
+    if(w > hi) gap = ` You're about ${(w-hi).toFixed(1)} kg above the top of the healthy range.`;
+    else if(w < lo) gap = ` You're about ${(lo-w).toFixed(1)} kg below the healthy range.`;
+    else gap = " You're inside the healthy range.";
+  }
+  out += `<div class="ideal">
+    <div class="muted small">Healthy weight for ${h} cm</div>
+    <div class="bmi-num" style="font-size:36px;margin-top:2px">${Math.round(lo)}–${Math.round(hi)} kg</div>
+    <p class="small" style="margin:8px 0 0">${ideal}${gap}</p>
+    <p class="note">Indian health guidelines use a stricter cut-off for South Asian adults, where a BMI of 23 already counts as overweight. By that measure your healthy range is ${Math.round(lo)}–${Math.round(asianHi)} kg. BMI can read high if you carry a lot of muscle.</p>
+  </div>`;
+  return out;
+}
+
+/* ---------- How many calories you need ---------- */
+// How active you are outside the numbers you log. Used to turn resting burn into daily burn.
+const ACTIVITY = [
+  {key:"light",    factor:1.375, label:"Mostly sitting, light walking", sentence:"Mostly sitting"},
+  {key:"moderate", factor:1.55,  label:"Active, 3–5 workouts a week",   sentence:"Training 3–5 days a week"},
+  {key:"high",     factor:1.725, label:"Very active, 6–7 workouts",     sentence:"Training 6–7 days a week"},
+];
+const activityOf = () => ACTIVITY.find(a => a.key === (state.settings.activity || "moderate")) || ACTIVITY[1];
+
+function suggestedTargets(){
+  const s = state.settings, age = ageNow();
+  if(!(s.sex && age && s.heightCm && s.weightKg)) return null;
+  // Mifflin-St Jeor: the usual way to estimate what your body burns at complete rest.
+  const bmr = Math.round(10*s.weightKg + 6.25*s.heightCm - 5*age + (s.sex === "male" ? 5 : -161));
+  const act = activityOf();
+  const maintenance = Math.round(bmr * act.factor / 10) * 10;
+  // 500 kcal a day under what you burn is the usual steady pace: about half a kilo a week.
+  const steady = Math.round((maintenance - 500) / 10) * 10;
+  // Never suggest going very low: hard to get enough nutrients, and it costs muscle.
+  const floor = s.sex === "male" ? 1500 : 1200;
+  const kcal = Math.max(steady, floor);
+  const deficit = maintenance - kcal;
+  return {
+    bmr, maintenance, kcal, deficit,
+    atFloor: kcal > steady,
+    kgPerWeek: (deficit * 7 / 7700).toFixed(1),   // 7,700 kcal is roughly 1 kg of body fat
+    gap: maintenance - s.targetKcal,
+    activityLabel: act.sentence,
+  };
+}
+
+function targetNotes(){
+  const s = state.settings;
+  const sug = suggestedTargets();
+  let out = "";
+  if(sug){
+    out += `<p class="note" style="font-size:15px;color:var(--ink)"><strong>A good target to start with is about ${fmt(sug.kcal)} kcal a day.</strong> ` +
+      (sug.atFloor
+        ? `That's the lowest we'd suggest for you. Eating less than this makes it hard to get enough nutrients.`
+        : `That's about ${fmt(sug.deficit)} kcal less than you burn, so you'd lose roughly ${sug.kgPerWeek} kg a week.`) +
+      `${sug.kcal !== s.targetKcal ? ` <button class="chip" data-action="useTarget" data-field="targetKcal" data-value="${sug.kcal}">Use ${fmt(sug.kcal)}</button>` : ` <span class="small" style="color:var(--good)">This is your target now.</span>`}</p>`;
+    out += `<p class="note">At complete rest your body uses about ${fmt(sug.bmr)} kcal a day. ${esc(sug.activityLabel)}, you burn roughly ${fmt(sug.maintenance)} kcal a day in total` +
+      (sug.gap > 0 ? `, so your ${fmt(s.targetKcal)} kcal target is about ${fmt(sug.gap)} kcal below that.` :
+       sug.gap < 0 ? `, so your ${fmt(s.targetKcal)} kcal target is about ${fmt(-sug.gap)} kcal above that, which means slowly gaining.` :
+       `, which is exactly your target, so your weight should hold steady.`) +
+      (sug.gap > 1000 ? ` That's a big gap. Losing faster than about 1 kg a week can cost you muscle, so think about raising your target.` : "") + `</p>`;
+    out += `<p class="note">To hold your weight steady instead, eat about ${fmt(sug.maintenance)} kcal a day.</p>`;
+  } else {
+    out += `<p class="note">Add male or female, date of birth, height and weight above to see a suggested calorie target.</p>`;
+  }
+
+  if(s.weightKg){
+    const pg = Math.round(s.weightKg * 1.6);
+    out += `<p class="note">A common guide for people who lift is about 1.6 g of protein per kg of body weight. For you that's about ${pg} g a day.` +
+      (pg !== s.proteinG ? ` <button class="chip" data-action="useTarget" data-field="proteinG" data-value="${pg}">Use ${pg} g</button>` : "") + `</p>`;
+  }
+  out += `<p class="note">In hot weather or on hard training days you'll likely need more water than usual.</p>`;
+  return out;
+}
+
+/* ---------- Actions ---------- */
+function pushFood(d, f){ d.foods.push({id:rid(), name:f.name, amount:f.amount ?? null, unit:f.unit ?? null, kcal:Number(f.kcal)||0, protein:Number(f.protein)||0, qty:1, meal:f.meal}); }
+const actions = {
+  tab: b => { state.tab = b.dataset.tab; render(); window.scrollTo({top:0}); },
+  prevDay: () => { state.date = addDays(state.date,-1); render(); },
+  nextDay: () => { state.date = addDays(state.date,1); render(); },
+  goToday: () => { state.date = todayISO(); render(); },
+  water: b => editDay(d => { d.waterMl = Math.max(0, (d.waterMl||0) + Number(b.dataset.ml)); }),
+  meal: b => { state.meal = b.dataset.meal; render(); },
+  lookup: () => lookupFood(),
+  confirmFood: () => {
+    const L = state.lookup; if(!L || !L.items || !L.items.length) return;
+    for(let i = 0; i < L.items.length; i++){ const k = num(L.items[i].kcal); if(k == null || k < 0){ $(`#pKcal${i}`)?.focus(); return; } }
+    const recs = L.items.map(e => ({key:e.key || e.name.toLowerCase(), name:e.name, amount:e.amount, unit:e.unit, kcal:Math.round(num(e.kcal)), protein:Math.round((num(e.protein) ?? 0)*10)/10}));
+    let recent = state.settings.recentFoods || [];
+    recs.forEach(r => {
+      recent = [{...r, meal: state.meal}, ...recent.filter(x => !(x.key === r.key && x.unit === r.unit))];
+    });
+    state.settings.recentFoods = recent.slice(0,30);
+    saveSettings();
+    state.lookup = null;
+    state.food = {name:"", amount:"", unit:state.food.unit};
+    editDay(d => recs.forEach(r => pushFood(d, {...r, meal:state.meal})));
+  },
+  cancelFood: () => { state.lookup = null; render(); },
+  removePreviewItem: b => { state.lookup.items.splice(Number(b.dataset.i), 1); render(); },
+  voice: () => toggleVoice(),
+  photo: () => { const el = $("#photoInput"); if(el){ el.value = ""; el.click(); } },
+  checkAI: async () => {
+    if(state.diagBusy) return;
+    state.diagBusy = true; state.diagMsg = "Asking each model one small question. This takes a few seconds."; render();
+    try{
+      const out = await callAI({task:"diagnose"});
+      const lines = (out.models||[]).map(m => `${m.model}: ${m.note}${m.status && m.status !== 200 ? ` (${m.status})` : ""}`);
+      if((out.backups||[]).length){
+        lines.push("");
+        lines.push("Backup models:");
+        (out.backups||[]).forEach(b => lines.push(`  ${b.model}: ${b.note}`));
+      } else {
+        lines.push(out.backup ? `Backup service: set up (${out.backup})` : "Backup service: not set up");
+      }
+      state.diagMsg = lines.join("\n");
+    }catch(err){
+      const c = (err && err.code) || "unknown";
+      state.diagMsg = (c === "cant_reach" || c === "function_missing")
+        ? `Couldn't reach your Supabase project, so the models couldn't be checked. Open supabase.com and see whether the project is paused, then try again. (Error: ${c})`
+        : `Couldn't run the check. (Error: ${c})`;
+    }
+    state.diagBusy = false; render();
+  },
+  setVoice: b => { state.settings.voiceLang = b.dataset.lang; saveSettings(); render(); },
+  addFriend: () => {
+    const el = $("#friendUser"), u = (el?.value || "").trim().replace(/^@/, "");
+    if(!u){ el?.focus(); return; }
+    const mine = state.settings.username || "";
+    if(u.toLowerCase() === mine.toLowerCase()){ state.friendsErr = true; state.friendsMsg = "That's your own username."; render(); return; }
+    const list = state.settings.friends || [];
+    if(list.some(x => x.toLowerCase() === u.toLowerCase())){ state.friendsErr = true; state.friendsMsg = `${u} is already on your list.`; render(); return; }
+    state.settings.friends = [...list, u].slice(0, 20);
+    saveSettings();
+    if(el) el.value = "";
+    loadFriends();
+  },
+  delFriend: b => {
+    state.settings.friends = (state.settings.friends || []).filter(u => u.toLowerCase() !== b.dataset.user.toLowerCase());
+    saveSettings(); render();
+  },
+  loadFriends: () => loadFriends(),
+  toggleShare: () => {
+    const s = state.settings;
+    s.shareTotals = !s.shareTotals;
+    saveSettings();
+    s.shareTotals ? pushMyTotal() : stopSharing();
+    state.friendsMsg = s.shareTotals ? "" : "Your row has been removed. Friends will see a dash instead of your total.";
+    state.friendsErr = false;
+    render();
+  },
+  sendReport: async () => {
+    if(state.reportBusy) return;
+    const url = CFG.EMAIL_SCRIPT_URL;
+    const done = (msg, err) => { state.reportBusy = false; state.reportMsg = msg; state.reportErr = !!err; render(); };
+    if(!url || url.includes("YOUR-")) return done("The email button isn't set up yet. Add EMAIL_SCRIPT_URL to config.js (SETUP.md step 8b).", true);
+    if(!navigator.onLine) return done("You're offline. Connect to the internet and try again.", true);
+    state.reportBusy = true; state.reportMsg = "Saving your latest entries and building your report. This can take up to a minute."; state.reportErr = false; render();
+    await flush();
+    try{
+      const {data} = await sb.auth.getSession();
+      const token = data.session && data.session.access_token;
+      if(!token) return done("Your login has expired. Log out and log in again.", true);
+      // text/plain keeps this a simple request, which Google Apps Script accepts from any website
+      const res = await fetch(url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({token})});
+      const out = await res.json();
+      if(out.ok) return done(`Sent to ${out.to}. It should arrive within a minute, so check spam if you don't see it.`);
+      const why = {not_signed_in:"Your login couldn't be checked. Log out and log in again, and check SUPABASE_ANON_KEY in the Apps Script.",
+        too_soon:"A report was just sent. Wait 2 minutes before sending another.",
+        no_report:"No report came back. Check that your email matches your login in Supabase."}[out.error];
+      done(why || `The email couldn't be sent. ${out.detail ? "Details: " + out.detail : ""}`, true);
+    }catch(e){
+      console.error(e);
+      done("Couldn't reach the email script. Check EMAIL_SCRIPT_URL in config.js and that the script is deployed as a Web app for Anyone.", true);
+    }
+  },
+  logout: async () => { await flush(); try{ localStorage.removeItem(Store.key()); }catch(e){} await sb.auth.signOut(); location.reload(); },
+  shareWeek: () => {
+    const end = state.date, start = state.settings.startDate || end;
+    const dates = Array.from({length:7}, (_,i) => addDays(end, i-6)).filter(x => x >= start);
+    const days = dates.map(x => state.days[x]).filter(Boolean);
+    const logged = days.filter(d => (d.foods||[]).length);
+    const T = logged.map(totals);
+    const avg = f => T.length ? T.reduce((a,t) => a + t[f], 0) / T.length : 0;
+    const waterDays = days.map(totals).filter(t => t.water > 0);
+    const ws = days.flatMap(dayWorkouts);
+    const weights = dates.map(x => state.days[x]?.weightKg).filter(Boolean);
+    const s = state.settings;
+    const lines = [
+      `My fitness week (${shortLabel(dates[0])} to ${shortLabel(end)})`,
+      `Logged food on ${logged.length} of ${dates.length} days`,
+      `Average ${fmt(avg("kcal"))} kcal a day (target ${fmt(s.targetKcal)})`,
+      `Average ${fmt(avg("protein"))} g protein a day (target ${fmt(s.proteinG)})`,
+      `Average ${fmt(waterDays.length ? waterDays.reduce((a,t)=>a+t.water,0)/waterDays.length : 0)} ml water a day`,
+      `${ws.length} workout${ws.length===1?"":"s"}, ${fmt(ws.reduce((a,w)=>a+(Number(w.kcal)||0),0))} kcal burned`
+    ];
+    if(weights.length >= 2) lines.push(`Weight: ${weights[0]} kg to ${weights[weights.length-1]} kg`);
+    window.open("https://wa.me/?text=" + encodeURIComponent(lines.join("\n")), "_blank");
+  },
+  addRecent: b => {
+    const r = (state.settings.recentFoods || [])[Number(b.dataset.i)];
+    if(r) editDay(d => pushFood(d, {...r, meal:state.meal}));
+  },
+  removeFood: b => editDay(d => { d.foods = d.foods.filter(x => x.id !== b.dataset.id); }),
+  wType: b => { state.wType = b.dataset.type; render(); },
+  addWorkout: () => {
+    const k = num(state.wKcal);
+    if(k == null || k <= 0){ $("#wKcal")?.focus(); return; }
+    state.wKcal = "";
+    editDay(d => d.workouts.push({id:rid(), type:state.wType, kcal:Math.round(k)}));
+  },
+  removeWorkout: b => editDay(d => { d.workouts = d.workouts.filter(w => w.id !== b.dataset.id); }),
+  addMeal: b => { const md = allMealDays().find(m => m.key === b.dataset.key); const m = md?.meals[Number(b.dataset.mi)]; if(!m) return;
+    editDay(d => m.items.forEach(i => pushFood(d, {...i, meal:mealName(m.name)}))); flash(b, "Added"); },
+  addMealDay: b => { const md = allMealDays().find(m => m.key === b.dataset.key); if(!md) return;
+    editDay(d => md.meals.forEach(m => m.items.forEach(i => pushFood(d, {...i, meal:mealName(m.name)})))); flash(b, "Added to log"); },
+  delCustom: b => { const k = b.dataset.key;
+    if(b.dataset.kind === "meal") state.settings.customMeals = state.settings.customMeals.filter(m => m.key !== k);
+    else state.settings.customWorkouts = state.settings.customWorkouts.filter(w => w.key !== k);
+    saveSettings(); render(); },
+  range: b => { state.range = Number(b.dataset.n); render(); },
+  startFresh: () => { state.settings.startDate = todayISO(); state.date = todayISO(); saveSettings(); render(); },
+  setSex: b => { state.settings.sex = b.dataset.sex; saveSettings(); render(); },
+  setActivity: b => { state.settings.activity = b.dataset.key; saveSettings(); render(); },
+  toggleRemind: () => { state.remind === "on" ? turnOffReminders() : turnOnReminders(); },
+  testRemind: () => testReminder(),
+  useTarget: b => {
+    const field = b.dataset.field, v = Number(b.dataset.value);
+    if(!v || v <= 0) return;
+    state.settings[field] = v;
+    const t = todayISO();
+    if(state.days[t]){                      // today follows the new target straight away
+      const d = state.days[t];
+      d.targetKcal = state.settings.targetKcal;
+      d.proteinG = state.settings.proteinG;
+      d.waterTarget = state.settings.waterMl;
+      queueSave(t);
+    }
+    saveSettings(); render();
+  },
+  theme: () => applyTheme(THEMES[(THEMES.indexOf(readTheme()) + 1) % THEMES.length]),
+  ask: b => askAI(b.dataset.kind)
+};
+function flash(b, text){ setTimeout(() => { const el = document.querySelector(`[data-action="${b.dataset.action}"][data-key="${CSS.escape(b.dataset.key)}"]${b.dataset.mi!=null?`[data-mi="${b.dataset.mi}"]`:""}`); if(el){ const old = el.textContent; el.textContent = text; setTimeout(()=>{ el.textContent = old; }, 1400); } }, 0); }
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-action]");
+  if(b && actions[b.dataset.action]) actions[b.dataset.action](b, e);
+});
+document.addEventListener("change", e => {
+  const el = e.target;
+  if(el.id === "photoInput"){ handlePhoto(el.files && el.files[0]); return; }
+  if(el.dataset.food){ state.food[el.dataset.food] = el.value; return; }
+  if(el.dataset.change === "settingText"){
+    state.settings[el.dataset.field] = el.value.trim().slice(0,40);
+    if(el.dataset.field === "name" && !state.settings.username) state.settings.username = makeUsername(state.settings.name, state.settings.dob);
+    saveSettings(); pushMyTotal(); render(); return;
+  }
+  if(el.dataset.change === "dob"){
+    const raw = el.value.trim();
+    if(!raw){ state.settings.dob = null; saveSettings(); render(); return; }
+    const iso = parseDob(raw);
+    if(!iso){ el.value = fmtDob(state.settings.dob); return; }     // keep the old value if it doesn't make sense
+    state.settings.dob = iso;
+    if(!state.settings.username) state.settings.username = makeUsername(state.settings.name, iso);
+    saveSettings(); pushMyTotal(); render(); return;
+  }
+  if(el.dataset.change === "username"){
+    const u = el.value.trim().replace(/^@/, "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 24);
+    state.settings.username = u;
+    saveSettings(); pushMyTotal(); render(); return;
+  }
+  const k = el.dataset.change; if(!k) return;
+  if(k === "waterTotal"){ const v = num(el.value); if(v == null || v < 0){ el.value = getDay(state.date).waterMl || 0; return; } editDay(d => { d.waterMl = Math.round(v); }); }
+  if(k === "weight") editDay(d => { d.weightKg = num(el.value); if(d.weightKg && state.date >= latestWeighDate()){ state.settings.weightKg = d.weightKg; saveSettings(); } });
+  if(k === "setting"){
+    const s = state.settings, f = el.dataset.field, v = num(el.value);
+    if(["targetKcal","proteinG","waterMl"].includes(f)){
+      if(!v || v <= 0){ el.value = s[f]; return; }
+      s[f] = v;
+      const t = todayISO();
+      if(state.days[t]){ const d = state.days[t]; d.targetKcal = s.targetKcal; d.proteinG = s.proteinG; d.waterTarget = s.waterMl; queueSave(t); }
+    } else {
+      s[f] = v && v > 0 ? v : null;
+    }
+    saveSettings();
+    const bs = $("#bodyStats"); if(bs) bs.innerHTML = bodyStats();
+    const tn = $("#targetNotes"); if(tn) tn.innerHTML = targetNotes();
+  }
+});
+document.addEventListener("input", e => {
+  const el = e.target;
+  if(el.dataset.change === "dob"){
+    const digits = el.value.replace(/\D/g, "").slice(0, 8);
+    const shown = digits.length > 4 ? `${digits.slice(0,2)}/${digits.slice(2,4)}/${digits.slice(4)}`
+      : digits.length > 2 ? `${digits.slice(0,2)}/${digits.slice(2)}`
+      : digits;
+    if(shown !== el.value){
+      el.value = shown;
+      try{ el.setSelectionRange(shown.length, shown.length); }catch(_){}
+    }
+    return;
+  }
+  if(el.dataset.food) state.food[el.dataset.food] = el.value;
+  if(el.dataset.preview && state.lookup?.items) state.lookup.items[Number(el.dataset.i)][el.dataset.preview] = el.value;
+  if(el.dataset.w) state.wKcal = el.value;
+  if(el.id === "aiPrefs") state.aiPrefs = el.value;
+});
+document.addEventListener("keydown", e => {
+  if(e.key !== "Enter") return;
+  const el = e.target;
+  if(el.dataset.food && el.tagName === "INPUT"){ e.preventDefault(); lookupFood(); }
+  else if(el.dataset.preview){ e.preventDefault(); actions.confirmFood(); }
+  else if(el.dataset.w){ e.preventDefault(); actions.addWorkout(); }
+  else if(el.dataset.change){ e.preventDefault(); el.blur(); }
+});
+document.addEventListener("toggle", e => {
+  const el = e.target; if(el.tagName !== "DETAILS" || !el.dataset.key) return;
+  el.open ? state.open.add(el.dataset.key) : state.open.delete(el.dataset.key);
+}, true);
+function latestWeighDate(){ return Object.values(state.days).filter(d => d.weightKg && d.date !== state.date).map(d => d.date).sort().pop() || ""; }
+
+/* ---------- Ask AI for plans ---------- */
+async function askAI(kind){
+  if(state.aiBusy) return;
+  const s = state.settings, wishes = (state.aiPrefs||"").trim();
+  state.aiBusy = true; state.aiErr = false; state.aiMsg = "Putting your plan together. This can take up to a minute.";
+  render();
+  try{
+    const out = await callAI(kind === "meal" ? {task:"meal_day", targetKcal:s.targetKcal, proteinG:s.proteinG, wishes} : {task:"workout", wishes});
+    const key = "ai-" + rid();
+    if(kind === "meal"){
+      const meals = (out?.meals||[]).map(m => ({name:String(m.name||"Meal"), items:(m.items||[]).map(i => ({name:String(i.name||"Item"), kcal:Math.round(Number(i.kcal)||0), protein:Math.round(Number(i.protein)||0)}))})).filter(m => m.items.length);
+      if(!meals.length) throw {code:"bad_shape"};
+      s.customMeals = [{key, title:String(out.title||"New meal day"), meals}, ...(s.customMeals||[])].slice(0,12);
+      state.open.add("m-"+key);
+      state.aiMsg = "Done. Your new meal day is at the bottom of the meal list, opened for you.";
+    } else {
+      const blocks = (out?.blocks||[]).map(b => ({name:String(b.name||"Block"), detail:String(b.detail||""), min:Math.max(1, Math.round(Number(b.min)||0))}));
+      if(!blocks.length) throw {code:"bad_shape"};
+      const type = ["Strength","HIIT","Cardio","Mixed"].includes(out.type) ? out.type : "Mixed";
+      s.customWorkouts = [{key, title:String(out.title||"New session"), focus:String(out.focus||type), type, estBurn:Math.round(Number(out.estBurn)||300), blocks}, ...(s.customWorkouts||[])].slice(0,12);
+      state.open.add("cw-"+key);
+      state.aiMsg = 'Done. Your new session is under "Your extra sessions" above.';
+    }
+    saveSettings();
+  }catch(err){
+    state.aiErr = true;
+    const c = err && err.code;
+    state.aiMsg = c === "offline" ? "You're offline. Try again when you're connected."
+      : c === "rate_limited_minute" ? "Too many AI requests in the last minute. Wait about a minute and try again."
+      : c === "rate_limited" || c === "rate_limited_day" ? "Google's free daily AI limit is used up. It resets at 1 pm Qatar time."
+      : /^(busy|gemini_5|cant_reach_google)/.test(String(c)) ? "Google's AI was busy just now. Wait a few seconds and try again."
+      : "Couldn't make a plan this time. Try again, maybe with simpler wishes.";
+  }
+  state.aiBusy = false;
+  render();
+}
+
+/* ---------- Start ---------- */
+function showLogin(message){
+  $("#shell").hidden = true; $("#login").hidden = false;
+  $("#lMsg").textContent = message || "";
+}
+async function startApp(user){
+  Store.uid = user.id; state.email = user.email;
+  const cached = Store.load();
+  state.settings = {...DEFAULT_SETTINGS, ...(cached.settings||{})};
+  state.days = cached.days || {};
+  (cached.dirty||[]).forEach(k => dirty.set(k, ++changeNo));
+  $("#login").hidden = true; $("#shell").hidden = false;
+  render(); setSync();
+  window.scrollTo({top:0});
+  try{
+    const [p, dd] = await Promise.all([
+      sb.from("profiles").select("settings").eq("user_id", user.id).maybeSingle(),
+      sb.from("days").select("date,data").eq("user_id", user.id).order("date", {ascending:false}).limit(400)
+    ]);
+    if(p.error) throw p.error;
+    if(dd.error) throw dd.error;
+    if(p.data && p.data.settings && !dirty.has("settings")) state.settings = {...DEFAULT_SETTINGS, ...p.data.settings};
+    (dd.data||[]).forEach(row => { if(!dirty.has("day:" + row.date)) state.days[row.date] = row.data; });
+    let changed = !p.data;
+    if(!state.settings.startDate){ state.settings.startDate = todayISO(); changed = true; }
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if(tz && state.settings.timezone !== tz){ state.settings.timezone = tz; changed = true; }
+    if(!state.settings.username){
+      const guess = makeUsername(state.settings.name, state.settings.dob);
+      if(guess){ state.settings.username = guess; changed = true; }
+    }
+    if(changed) saveSettings();
+    Store.save(); render(); flush();
+    pushMyTotal();
+    loadFriends(true);
+    refreshReminders();
+  }catch(e){ console.error(e); setSync(navigator.onLine ? "error" : "offline"); }
+}
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if(!sb) return;
+  const btn = $("#lBtn"); btn.disabled = true; btn.textContent = "Logging in…"; $("#lMsg").textContent = "";
+  const {data, error} = await sb.auth.signInWithPassword({email:$("#lEmail").value.trim(), password:$("#lPass").value});
+  btn.disabled = false; btn.textContent = "Log in";
+  if(error){ $("#lMsg").textContent = navigator.onLine ? "That email and password don't match. Check them and try again." : "You're offline. Connect to the internet to log in."; return; }
+  startApp(data.user);
+});
+(async () => {
+  if(!sb){ showLogin("Setup isn't finished: add your Supabase project details to config.js."); $("#lBtn").disabled = true; return; }
+  const {data} = await sb.auth.getSession();
+  if(data.session) startApp(data.session.user); else showLogin();
+  sb.auth.onAuthStateChange(event => { if(event === "SIGNED_OUT") showLogin(); });
+})();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
